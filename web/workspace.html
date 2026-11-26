@@ -1,0 +1,511 @@
+<title>mimicplat Workspace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one-screen app. Left: projects and experiment lineage. Middle: the board (what needs you, what is running,
+   results) or one run's detail. Right: the project's agent, with a terminal into the CPU workspace.
+   Spend is approved only on the board; the agent can propose but not approve. */
+:root {
+  --paper: #eef1f4; --panel: #ffffff; --ink: #121a24; --muted: #566273; --rule: #d5dbe2; --soft: #e6eaef;
+  --accent: #2447c9; --accent-ink: #ffffff; --accent-wash: #e3e9fb; --pass: #17804f; --pass-wash: #e2f3ea;
+  --stop: #b42318; --stop-wash: #fbe7e4; --wait: #9a5b00; --wait-wash: #fbefd9; --term: #0f1620; --term-ink: #cfd8e3;
+  --font: "Schibsted Grotesk", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633;
+  --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --pass-wash: #163126;
+  --stop: #f2877b; --stop-wash: #3a1d1b; --wait: #f0b45c; --wait-wash: #3a2c14; --term: #0a0f15; --term-ink: #cfd8e3; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633;
+  --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --pass-wash: #163126;
+  --stop: #f2877b; --stop-wash: #3a1d1b; --wait: #f0b45c; --wait-wash: #3a2c14; --term: #0a0f15; --term-ink: #cfd8e3; color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+button { font: inherit; color: inherit; }
+:where(button, input, textarea, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); font-size: 12px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding-left: max(0px, env(safe-area-inset-left, 0px)); padding-right: max(0px, env(safe-area-inset-right, 0px)); }
+
+/* top bar */
+.top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--rule); background: var(--panel); flex-wrap: wrap; }
+.brand { font-weight: 800; letter-spacing: -0.02em; font-size: 16px; }
+.proj { display: flex; flex-direction: column; line-height: 1.2; }
+.proj strong { font-size: 14px; }
+.proj span { font-size: 12px; color: var(--muted); }
+.grow { flex: 1; }
+.spend { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
+.spend .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.spend .row strong { color: var(--ink); font-weight: 700; }
+.bar { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.ws { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pass); flex: none; }
+.dot.wait { background: var(--wait); } .dot.stop { background: var(--stop); } .dot.idle { background: var(--muted); }
+.note { font-size: 12px; color: var(--muted); }
+
+/* mobile pane switcher */
+.tabs { display: none; border-bottom: 1px solid var(--rule); background: var(--panel); }
+.tabs button { flex: 1; height: 42px; border: 0; background: transparent; color: var(--muted); font-weight: 500; cursor: pointer; }
+.tabs button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+
+.panes { display: grid; grid-template-columns: 260px minmax(0, 1fr) 380px; min-height: 0; }
+.pane { min-height: 0; overflow: auto; }
+.left { border-right: 1px solid var(--rule); background: var(--panel); padding: 14px 12px; display: flex; flex-direction: column; gap: 14px; }
+.mid { padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 22px; }
+.right { border-left: 1px solid var(--rule); background: var(--panel); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+
+/* lineage */
+.sect { font-size: 12px; font-weight: 700; color: var(--muted); padding: 0 6px; }
+.tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.node { width: 100%; text-align: left; border: 0; background: transparent; border-radius: 6px; padding: 7px 8px; cursor: pointer; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+.node:hover { background: var(--soft); }
+.node[aria-current="true"] { background: var(--accent-wash); }
+.node .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node .s { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
+.node .score { font-size: 12px; color: var(--muted); }
+.node .score.best { color: var(--pass); font-weight: 700; }
+.tree .d1 { padding-left: 14px; } .tree .d2 { padding-left: 28px; }
+.d1 .node, .d2 .node { position: relative; }
+.d1 .node::before, .d2 .node::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 50%; width: 7px; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); border-bottom-left-radius: 4px; }
+.projects { display: flex; flex-direction: column; gap: 2px; }
+.projects button { text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+.projects button[aria-current="true"] { font-weight: 700; }
+.projects button:not([aria-current="true"]) { color: var(--muted); }
+
+/* board */
+.block { display: flex; flex-direction: column; gap: 10px; }
+.block > header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.block h2 { font-size: 17px; letter-spacing: -0.01em; }
+.count { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 10px; background: var(--wait-wash); color: var(--wait); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.card.ask { border-color: var(--wait); }
+.card h3 { font-size: 15px; letter-spacing: -0.01em; }
+.kv { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 13px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.price { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; border-radius: 6px; background: var(--soft); flex-wrap: wrap; }
+.price strong { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.price span { font-size: 12px; color: var(--muted); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.btn:active { transform: translateY(1px); }
+.who { font-size: 12px; color: var(--muted); }
+.pill { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+.pill.run { background: var(--accent-wash); color: var(--accent); }
+.pill.good { background: var(--pass-wash); color: var(--pass); }
+.pill.bad { background: var(--stop-wash); color: var(--stop); }
+.pill.wait { background: var(--wait-wash); color: var(--wait); }
+.pill.plain { background: var(--soft); color: var(--muted); }
+.meter { display: flex; flex-direction: column; gap: 4px; }
+.meter .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.meter .track { position: relative; height: 8px; background: var(--soft); border-radius: 4px; }
+.meter .fill { height: 100%; background: var(--accent); border-radius: 4px; }
+.meter .cap { position: absolute; right: 0; top: -3px; bottom: -3px; width: 2px; background: var(--stop); }
+.empty { border: 1px dashed var(--rule); border-radius: 10px; padding: 16px; color: var(--muted); font-size: 13px; }
+.tablebox { overflow-x: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { font-weight: 500; color: var(--muted); font-size: 12px; }
+tr:last-child td { border-bottom: 0; }
+td.n { text-align: right; }
+th.n { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr:hover td { background: var(--soft); }
+.best { color: var(--pass); font-weight: 700; }
+
+/* run detail */
+.back { align-self: flex-start; }
+.detail-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.detail-head h2 { font-size: 22px; letter-spacing: -0.02em; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+.stats div { padding: 12px 14px; border-left: 1px solid var(--rule); display: flex; flex-direction: column; gap: 2px; }
+.stats div:first-child { border-left: 0; }
+.stats strong { font-size: 20px; font-weight: 800; }
+.stats span { font-size: 12px; color: var(--muted); }
+.chart { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.prose { max-width: 62ch; font-size: 14px; }
+
+/* agent */
+.agent-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 0 12px; height: 30px; cursor: pointer; color: var(--muted); font-size: 13px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.feed { overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.msg { display: flex; flex-direction: column; gap: 4px; max-width: 100%; }
+.msg .from { font-size: 12px; color: var(--muted); }
+.msg .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.me { align-items: flex-end; }
+.msg.me .body { background: var(--accent-wash); padding: 8px 12px; border-radius: 10px; max-width: 90%; }
+.act { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; display: flex; gap: 10px; align-items: center; font-size: 13px; background: var(--paper); }
+.act button { margin-left: auto; }
+.composer { border-top: 1px solid var(--rule); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips button { border: 1px solid var(--rule); background: var(--paper); border-radius: 14px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.compose-row { display: flex; gap: 8px; }
+.compose-row textarea { flex: 1; min-width: 0; resize: none; height: 40px; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; }
+.term { background: var(--term); color: var(--term-ink); font-family: var(--mono); font-size: 12px; line-height: 1.6; padding: 12px 14px; overflow: auto; white-space: pre; min-height: 0; }
+.term .c { color: #7d8b9c; } .term .g { color: #7fd1a4; } .term .y { color: #f0c46c; }
+.typing { color: var(--muted); font-size: 13px; }
+
+@media (max-width: 1100px) { .panes { grid-template-columns: 220px minmax(0, 1fr) 340px; } }
+@media (max-width: 900px) {
+  .tabs { display: flex; }
+  .panes { grid-template-columns: minmax(0, 1fr); }
+  .pane { display: none; }
+  .pane.show { display: flex; }
+  .right.show { display: grid; }
+  .left, .right { border: 0; }
+  .spend { min-width: 0; order: 5; flex-basis: 100%; }
+  .top .grow { display: none; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats div:nth-child(3) { border-left: 0; } .stats div:nth-child(n+3) { border-top: 1px solid var(--rule); }
+  .top .note { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
+</style>
+
+<div class="app">
+  <header class="top">
+    <span class="brand">mimicplat</span>
+    <div class="proj"><strong>Humanoid motion tracker</strong><span>Unitree G1 whole-body tracking</span></div>
+    <div class="grow"></div>
+    <div class="spend" aria-label="Project spend this month">
+      <div class="row"><span>Spent this month</span><span><strong class="num" id="spent">$0</strong> of $600</span></div>
+      <div class="bar"><i id="spentBar"></i></div>
+    </div>
+    <div class="ws" title="The project's CPU workspace runs the agent; GPU jobs run separately"><span class="dot" id="wsDot"></span><span id="wsText">Workspace running</span></div>
+    <span class="note">Prototype with figures from real runs</span>
+  </header>
+
+  <nav class="tabs" aria-label="Panes">
+    <button type="button" data-pane="left" aria-pressed="false">Experiments</button>
+    <button type="button" data-pane="mid" aria-pressed="true">Board</button>
+    <button type="button" data-pane="right" aria-pressed="false">Agent</button>
+  </nav>
+
+  <div class="panes">
+    <aside class="pane left" id="left">
+      <div class="projects">
+        <span class="sect">Projects</span>
+        <button type="button" aria-current="true"><span>Humanoid motion tracker</span><span class="muted num">9</span></button>
+        <button type="button" disabled title="Example of a second project"><span>Speech model fine-tune</span><span class="muted">new</span></button>
+      </div>
+      <div class="block">
+        <span class="sect">Experiments (score: AMASS completed)</span>
+        <ul class="tree" id="tree"></ul>
+      </div>
+    </aside>
+
+    <main class="pane mid show" id="mid"></main>
+
+    <section class="pane right" id="right" aria-label="Project agent">
+      <div class="agent-head">
+        <div style="display:flex;flex-direction:column;line-height:1.2"><strong>Agent</strong><span class="note" id="agentState">Watching 1 run</span></div>
+        <div class="seg" role="group" aria-label="Agent view">
+          <button type="button" id="vChat" aria-pressed="true">Chat</button>
+          <button type="button" id="vTerm" aria-pressed="false">Terminal</button>
+        </div>
+      </div>
+      <div class="feed" id="feed" aria-live="polite"></div>
+      <div class="term" id="term" hidden></div>
+      <div class="composer" id="composer">
+        <div class="chips" id="chips"></div>
+        <form class="compose-row" id="form">
+          <label for="ask" class="note" style="position:absolute;left:-9999px">Message the agent</label>
+          <textarea id="ask" placeholder="Ask about a run, or ask for the next experiment"></textarea>
+          <button class="btn primary" type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// ---------- data: real runs of this project (costs and scores as measured) ----------
+const CURVES = {"full1":{"it":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200,1250,1300,1350,1400,1450,1500,1550,1600,1650,1700,1750,1800,1850,1900,1950,2000,2050,2100,2150,2200,2250,2300,2350,2400,2450,2500,2550,2600,2650,2700,2750,2800,2850,2900],"ret":[0.634,0.634,0.609,0.467,0.479,0.525,0.508,0.528,0.559,0.559,0.574,0.533,0.509,0.48,0.478,0.453,0.351,0.307,0.329,0.394,0.462,0.481,0.493,0.373,0.393,0.395,0.375,0.412,0.387,0.394,0.412,0.399,0.343,0.307,0.294,0.326,0.306,0.271,0.28,0.168,0.672,0.605,0.61,0.421,0.328,0.101,0.13,-0.069,0.163,0.171,0.172,0.18,0.178,0.149,0.143,0.169,0.186,0.199]},"small2":{"it":[50,250,450,650,850,1050,1250,1450,1650,1850,2050,2250,2450,2650,2850,3050,3250,3450,3650,3850,4050,4250,4450,4650,4850,5050,5250,5450,5650,5850,6050,6250,6450,6650,6850,7050,7250,7450,7650,7850],"ret":[0.67,0.486,0.458,0.438,0.156,0.008,-0.026,-0.083,-0.125,-0.229,-0.2,-0.232,-0.249,-0.316,-0.337,-0.335,-0.336,-0.35,-0.332,-0.352,-0.391,-0.378,-0.401,-0.411,-0.41,0.685,0.539,0.297,0.184,-0.067,-0.183,-0.217,-0.439,-0.418,-0.464,-0.401,-0.517,-0.525,-0.469,-0.496]},"big":{"it":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200,1250,1300,1350,1400,1450,1500,1550,1600,1650,1700,1750,1800,1850,1900,1950,2000,2050,2100,2150,2200,2250,2300,2350,2400,2450,2500,2550,2600,2650,2700,2750,2800,2850,2900,2950,3000,3050,3100,3150,3200,3250,3300,3350,3400,3450,3500,3550,3600,3650,3700,3750,3800,3850,3900,3950],"ret":[0.408,0.261,0.154,0.03,0.051,0.1,0.022,-0.037,-0.044,-0.072,-0.051,-0.053,-0.065,-0.14,-0.229,-0.196,-0.224,-0.237,-0.497,-0.562,-0.487,-0.426,-0.399,-0.405,-0.451,-0.466,-0.473,-0.444,-0.43,-0.438,-0.48,-0.45,-0.514,-0.619,-0.576,-0.663,-0.743,-0.916,-0.999,-1.006,-0.998,-1.021,-1.022,-1.086,-1.077,-1.131,-1.187,-1.099,-1.136,-1.174,-1.186,-1.124,-1.136,-1.211,-1.196,-1.236,-1.378,-1.412,-1.381,-1.39,-1.275,-1.396,-1.414,-1.374,-1.398,-1.439,-1.434,-1.467,-1.406,-1.42,-1.429,-1.365,-1.45,-1.403,-1.61,-1.502,-1.444,-1.517,-1.492]}};
+
+const NODES = [
+  { id: 'm100', p: null, d: 0, title: 'Baseline on 100 h', cfg: '9M policy, 1×H100, 18,896 iterations', amass: 92.2, lafan: 6, mpjpe: null, cost: 12, state: ['Done', 'plain'],
+    note: 'Baseline on 100 hours of motion. Every later small-model run starts from its final checkpoint.' },
+  { id: 'smoke', p: 'm100', d: 1, title: 'All data on 8×H100', cfg: '9M policy, 1,592 h, 8×H100', amass: null, lafan: null, cost: 50, state: ['Failed', 'bad'],
+    note: 'Needed 88 GB per GPU and sat out of memory for 80 minutes. The memory check now refuses this before launch.' },
+  { id: 'full1', p: 'm100', d: 1, title: 'All data, lr 4e-4', cfg: '9M policy, 1,592 h, 8×H200', amass: null, lafan: 16, mpjpe: null, cost: 30, state: ['Stopped', 'bad'], curve: 'full1',
+    note: 'Imagined rewards blew up at iterations 1,950, 2,200 and 2,800 and dragged the critic with them. Led to reward clipping and the critic data filter.' },
+  { id: 'small2', p: 'm100', d: 1, title: 'All data, freeze then warm up', cfg: '9M policy, 1,592 h, 8×H200, policy lr 1e-4, 5,000 iterations', amass: 96.2, lafan: 25, mpjpe: 36, cost: 40, state: ['Released as S', 'good'], curve: 'small2',
+    note: 'With all the data, the small model matched the 10× larger one and completed more AMASS clips than SONIC. It peaked around iteration 5,000.' },
+  { id: 'small2b', p: 'small2', d: 2, title: 'Continue to 8,000', cfg: 'Same, cosine end moved to 8,000', amass: 95.8, lafan: 23, mpjpe: null, cost: 41, state: ['No gain', 'plain'], curve: 'small2',
+    note: 'Iterations 6k, 7k and 8k stayed within noise, which confirmed the peak at 5,000. $10 of this was lost to a watchdog that stopped the run by mistake.' },
+  { id: 'big100', p: null, d: 0, title: 'Big model on 100 h', cfg: '90M policy, 8×H100, 18,850 iterations', amass: 93.7, lafan: 19, mpjpe: null, cost: 133, state: ['Done', 'plain'],
+    note: 'Best checkpoint at 9,200; it degraded after about 12k. A wider model helped far less than more data.' },
+  { id: 'big', p: 'big100', d: 1, title: 'Big model, all data', cfg: '90M policy, 1,592 h, 8×H200, lr 4e-4', amass: null, lafan: 25, mpjpe: null, cost: 45, state: ['Stopped', 'bad'], curve: 'big',
+    note: 'LAFAN1 was 25/40 at 1k and 2k iterations, then fell to 20/40 at 3k, so it was stopped. The falling training return turned out to be the curriculum, not a failure.' },
+  { id: 'big2', p: 'big', d: 2, title: 'Big model, freeze then warm up', cfg: 'From iteration 2,000 of the run above, policy lr 1e-4, 1,000 iterations', amass: 95.8, lafan: 24, mpjpe: 35, cost: 30, state: ['Released as L', 'good'],
+    note: 'Freezing the policy first and then warming up kept its level. A simulator NaN crash afterwards led to the non-finite guards.' },
+];
+const SONIC = { amass: 92.2, lafan: 25, mpjpe: 29 };
+const BUDGET = 600;
+
+const st = {
+  view: 'board', node: null,
+  proposals: [
+    { id: 'p-holdout', title: 'A harder held-out set from Movens', why: 'Each eval set has 5 to 40 clips, so one clip moves the score by 2 to 20 points. Several hundred harder clips would separate the models reliably.',
+      keep: 'Separates PinTracker-S, PinTracker-L and SONIC by more than eval noise.', gpu: '1×L4, inference only', lo: 3, hi: 5, cap: 8, conf: 'High' },
+    { id: 'p-deep', title: 'Deeper decoder, 6 to 7 layers', why: 'At the same size, depth may help more than width. SONIC uses a 7-layer decoder; widening ours 10× gained little.',
+      keep: 'LAFAN1 at least 26/40, or a clear drop in joint position error.', gpu: '8×H200, 2,000 iterations', lo: 45, hi: 95, cap: 120, conf: 'Low, new setup: a $1 calibration run goes first' },
+  ],
+  running: [{ id: 'r-sonic2', title: 'SONIC on AMASS shard 2', why: 'Completes the SONIC comparison on all 1,602 clips.', gpu: '1×L4', spent: 2.4, cap: 6, eta: 'about 40 min left' }],
+  decided: [],
+  extra: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const usd = (v) => '$' + (v < 10 ? v.toFixed(2) : Math.round(v).toLocaleString('en-US'));
+const best = (key, lower) => { const v = NODES.map((n) => n[key]).filter((x) => x != null); return lower ? Math.min(...v) : Math.max(...v); };
+
+// ---------- top bar ----------
+function renderTop() {
+  const spent = NODES.reduce((a, n) => a + n.cost, 0) + st.running.reduce((a, r) => a + r.spent, 0) + st.extra;
+  $('spent').textContent = usd(spent);
+  $('spentBar').style.width = Math.min(100, spent / BUDGET * 100).toFixed(1) + '%';
+  const n = st.running.length, asks = st.proposals.length;
+  $('agentState').textContent = (n ? `Watching ${n} run${n > 1 ? 's' : ''}` : 'Idle') + (asks ? `, ${asks} waiting for you` : '');
+}
+
+// ---------- lineage ----------
+function renderTree() {
+  const ul = $('tree'); ul.textContent = '';
+  const top = best('amass');
+  for (const n of NODES) {
+    const li = el('li', 'd' + n.d);
+    const b = el('button', 'node'); b.type = 'button'; b.setAttribute('aria-current', String(st.view === 'detail' && st.node === n.id));
+    const dot = el('span', 'dot ' + ({ bad: 'stop', good: '', plain: 'idle' }[n.state[1]] ?? 'idle'));
+    b.append(dot, el('span', 't', n.title), el('span', 'score' + (n.amass === top ? ' best' : ''), n.amass != null ? n.amass.toFixed(1) + '%' : '—'), el('span', 's', usd(n.cost) + ', ' + n.state[0].toLowerCase()));
+    b.addEventListener('click', () => openNode(n.id));
+    li.appendChild(b); ul.appendChild(li);
+  }
+}
+
+// ---------- board ----------
+function proposalCard(p) {
+  const c = el('article', 'card ask');
+  const head = el('div', 'actions'); head.append(el('span', 'pill wait', 'Needs your approval'), el('span', 'who', 'Proposed by the agent'));
+  c.append(head, el('h3', '', p.title));
+  const kv = el('dl', 'kv');
+  for (const [k, v] of [['Why', p.why], ['Keep it if', p.keep], ['Runs on', p.gpu], ['Confidence', p.conf]]) { kv.append(el('dt', '', k), el('dd', '', v)); }
+  c.appendChild(kv);
+  const pr = el('div', 'price'); pr.append(el('strong', '', `${usd(p.lo)} to ${usd(p.hi)}`), el('span', '', `stops at ${usd(p.cap)}`)); c.appendChild(pr);
+  const a = el('div', 'actions');
+  const ok = el('button', 'btn primary', `Approve up to ${usd(p.cap)}`); ok.type = 'button'; ok.addEventListener('click', () => decide(p.id, true));
+  const no = el('button', 'btn', 'Reject'); no.type = 'button'; no.addEventListener('click', () => decide(p.id, false));
+  const ask = el('button', 'btn ghost', 'Ask about it'); ask.type = 'button'; ask.addEventListener('click', () => { showPane('right'); $('ask').value = `Before I approve "${p.title}": what is the risk, and is there a cheaper first step?`; $('ask').focus(); });
+  a.append(ok, no, ask); c.appendChild(a);
+  return c;
+}
+function runningCard(r) {
+  const c = el('article', 'card');
+  const head = el('div', 'actions'); head.append(el('span', 'pill run', 'Running'), el('span', 'who', r.gpu + ', ' + r.eta)); c.append(head, el('h3', '', r.title), el('p', 'muted', r.why));
+  const m = el('div', 'meter'); const row = el('div', 'row'); row.append(el('span', '', `Spent ${usd(r.spent)}`), el('span', '', `stops at ${usd(r.cap)}`));
+  const tr = el('div', 'track'); const f = el('div', 'fill'); f.style.width = Math.min(100, r.spent / r.cap * 100).toFixed(1) + '%'; tr.append(f, el('div', 'cap')); m.append(row, tr); c.appendChild(m);
+  const a = el('div', 'actions'); const stop = el('button', 'btn', 'Stop run'); stop.type = 'button';
+  stop.addEventListener('click', () => { st.extra += r.spent; st.running = st.running.filter((x) => x !== r); say('agent', `Stopped "${r.title}" at ${usd(r.spent)}. Checkpoints written so far are kept.`); render(); });
+  a.appendChild(stop); c.appendChild(a);
+  return c;
+}
+function renderBoard() {
+  const mid = $('mid'); mid.textContent = '';
+  const b1 = el('section', 'block'); const h1 = el('header'); const t1 = el('h2', '', 'Needs you'); h1.appendChild(t1);
+  if (st.proposals.length) h1.appendChild(el('span', 'count', String(st.proposals.length)));
+  b1.appendChild(h1);
+  if (st.proposals.length) { const g = el('div', 'cards'); st.proposals.forEach((p) => g.appendChild(proposalCard(p))); b1.appendChild(g); }
+  else b1.appendChild(el('div', 'empty', 'Nothing to approve. Ask the agent for the next experiment and its proposal will appear here.'));
+  mid.appendChild(b1);
+
+  const b2 = el('section', 'block'); const h2 = el('header'); h2.appendChild(el('h2', '', 'Running')); b2.appendChild(h2);
+  if (st.running.length) { const g = el('div', 'cards'); st.running.forEach((r) => g.appendChild(runningCard(r))); b2.appendChild(g); }
+  else b2.appendChild(el('div', 'empty', 'Nothing running. Approved runs start here and stop at their cap.'));
+  mid.appendChild(b2);
+
+  const b3 = el('section', 'block'); const h3 = el('header'); h3.append(el('h2', '', 'Results'), el('span', 'note', 'Fixed tests: 1,202 AMASS clips, 40 LAFAN1 clips')); b3.appendChild(h3);
+  const box = el('div', 'tablebox'); const tb = el('table');
+  tb.innerHTML = '<thead><tr><th>Experiment</th><th class="n">AMASS completed</th><th class="n">LAFAN1</th><th class="n">Joint error</th><th class="n">Cost</th><th>State</th></tr></thead>';
+  const body = el('tbody'); const ba = best('amass'), bl = best('lafan'), bm = best('mpjpe', true);
+  const rows = NODES.filter((n) => n.amass != null || n.lafan != null).map((n) => ({ ...n, ref: false })).concat([{ title: 'SONIC (NVIDIA, reference)', amass: SONIC.amass, lafan: SONIC.lafan, mpjpe: SONIC.mpjpe, cost: null, state: ['Reference', 'plain'], ref: true }]);
+  for (const n of rows) {
+    const tr = el('tr'); if (!n.ref) tr.addEventListener('click', () => openNode(n.id)); else tr.style.cursor = 'default';
+    const cells = [[n.title, ''], [n.amass != null ? n.amass.toFixed(1) + '%' : '—', 'n' + (n.amass === ba ? ' best' : '')], [n.lafan != null ? n.lafan + '/40' : '—', 'n' + (n.lafan === bl && !n.ref ? ' best' : '')],
+      [n.mpjpe != null ? n.mpjpe + ' mm' : '—', 'n' + (n.mpjpe === bm && !n.ref ? ' best' : '')], [n.cost != null ? usd(n.cost) : '—', 'n']];
+    for (const [v, c] of cells) tr.appendChild(el('td', c, v));
+    const td = el('td'); td.appendChild(el('span', 'pill ' + n.state[1], n.state[0])); tr.appendChild(td);
+    body.appendChild(tr);
+  }
+  tb.appendChild(body); box.appendChild(tb); b3.appendChild(box);
+  b3.appendChild(el('p', 'note', 'Joint error is only measured for released checkpoints. SONIC tracks more precisely; PinTracker falls less.'));
+  mid.appendChild(b3);
+}
+
+// ---------- run detail ----------
+function chart(key) {
+  const c = CURVES[key]; const W = 640, H = 200, L = 40, R = 10, T = 12, B = 26;
+  const xs = c.it, ys = c.ret; const x0 = xs[0], x1 = xs[xs.length - 1];
+  const lo = Math.floor(Math.min(...ys) * 2) / 2, hi = Math.ceil(Math.max(...ys) * 2) / 2;
+  const X = (v) => L + (v - x0) / (x1 - x0) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+  let g = '';
+  for (let v = lo; v <= hi + 1e-9; v += 0.5) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)" stroke-width="1"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
+  const step = x1 > 6000 ? 2000 : 1000;
+  for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) g += `<text x="${X(v)}" y="${H - 8}" text-anchor="middle">${(v / 1000).toFixed(0)}k</text>`;
+  const pts = xs.map((v, i) => `${X(v).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join(' ');
+  const last = xs.length - 1;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Training return by iteration">${g}<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(xs[last])}" cy="${Y(ys[last])}" r="3.5" fill="var(--accent)"/></svg>`;
+}
+function renderDetail() {
+  const n = NODES.find((x) => x.id === st.node); const mid = $('mid'); mid.textContent = '';
+  const back = el('button', 'btn ghost back', 'Back to board'); back.type = 'button'; back.addEventListener('click', () => { st.view = 'board'; st.node = null; render(); }); mid.appendChild(back);
+  const head = el('div', 'detail-head'); const left = el('div'); left.append(el('h2', '', n.title), el('p', 'muted', n.cfg));
+  const pill = el('span', 'pill ' + n.state[1], n.state[0]); head.append(left, pill); mid.appendChild(head);
+  const stats = el('div', 'stats');
+  for (const [v, l] of [[n.amass != null ? n.amass.toFixed(1) + '%' : '—', 'AMASS completed'], [n.lafan != null ? n.lafan + '/40' : '—', 'LAFAN1 completed'], [n.mpjpe != null ? n.mpjpe + ' mm' : '—', 'Joint error'], [usd(n.cost), 'Billed']]) {
+    const d = el('div'); d.append(el('strong', '', v), el('span', '', l)); stats.appendChild(d);
+  }
+  mid.appendChild(stats);
+  const sec = el('section', 'block'); sec.appendChild(el('h2', '', 'What happened')); sec.appendChild(el('p', 'prose', n.note)); mid.appendChild(sec);
+  if (n.curve) {
+    const cs = el('section', 'block'); const h = el('header'); h.append(el('h2', '', 'Training return'), el('span', 'note', 'From the training log. Judged by the fixed tests above, not by this curve.'));
+    const box = el('div', 'chart'); box.innerHTML = chart(n.curve); cs.append(h, box); mid.appendChild(cs);
+  }
+  const a = el('div', 'actions');
+  const ask = el('button', 'btn', 'Ask the agent about this run'); ask.type = 'button';
+  ask.addEventListener('click', () => { showPane('right'); send(`What should I learn from "${n.title}", and what would you try next from it?`); });
+  a.appendChild(ask); mid.appendChild(a);
+}
+function openNode(id) { st.view = 'detail'; st.node = id; render(); if (window.matchMedia('(max-width: 900px)').matches) showPane('mid'); $('mid').scrollTop = 0; }
+
+// ---------- approvals ----------
+function decide(id, approve) {
+  const p = st.proposals.find((x) => x.id === id); if (!p) return;
+  st.proposals = st.proposals.filter((x) => x !== p);
+  if (approve) {
+    st.running.push({ id: 'r-' + id, title: p.title, why: p.keep, gpu: p.gpu, spent: 0, cap: p.cap, eta: 'starting' });
+    say('event', `You approved "${p.title}" up to ${usd(p.cap)}.`);
+    say('agent', `Submitted "${p.title}". It runs on ${p.gpu} and stops at ${usd(p.cap)}. I will score it on the fixed tests when it finishes and tell you whether it meets: ${p.keep}`);
+  } else {
+    say('event', `You rejected "${p.title}".`);
+    say('agent', `Dropped "${p.title}". Tell me what would make it worth running, or ask for a different experiment.`);
+  }
+  render();
+}
+
+// ---------- agent ----------
+const history = [];
+function say(who, text, action) {
+  const feed = $('feed');
+  if (who === 'event') { const a = el('div', 'act'); a.append(el('span', 'dot wait'), el('span', '', text)); feed.appendChild(a); }
+  else {
+    const m = el('div', 'msg' + (who === 'me' ? ' me' : '')); m.append(el('span', 'from', who === 'me' ? 'You' : 'Agent'));
+    const b = el('div', 'body', text); m.appendChild(b);
+    if (action) { const a = el('div', 'act'); a.append(el('span', 'dot wait'), el('span', '', action.label)); const go = el('button', 'btn', action.button); go.type = 'button'; go.addEventListener('click', action.run); a.appendChild(go); m.appendChild(a); }
+    feed.appendChild(m);
+    history.push({ role: who === 'me' ? 'user' : 'assistant', content: text });
+    feed.scrollTop = feed.scrollHeight;
+    return b;
+  }
+  feed.scrollTop = feed.scrollHeight;
+}
+function stateBrief() {
+  const runs = NODES.map((n) => `${n.title} [${n.state[0]}]: ${n.cfg}; AMASS ${n.amass ?? 'n/a'}%, LAFAN1 ${n.lafan ?? 'n/a'}/40, joint error ${n.mpjpe ?? 'n/a'} mm, cost $${n.cost}. ${n.note}`).join('\n');
+  const props = st.proposals.map((p) => `${p.title}: ${p.why} Keep if: ${p.keep} Quote $${p.lo}-${p.hi}, cap $${p.cap}.`).join('\n') || 'none';
+  const running = st.running.map((r) => `${r.title}: spent $${r.spent.toFixed(2)} of $${r.cap}`).join('\n') || 'none';
+  return `Project: humanoid motion tracker for the Unitree G1, trained with model-based RL. Reference: NVIDIA SONIC completes ${SONIC.amass}% of AMASS, ${SONIC.lafan}/40 LAFAN1, joint error ${SONIC.mpjpe} mm.\nRuns:\n${runs}\nPending proposals:\n${props}\nRunning:\n${running}\nMonthly budget $${BUDGET}.`;
+}
+let sampler = null;
+(async () => { try { if (window.claude?.use) sampler = await claude.use('sample'); } catch (e) { sampler = null; } })();
+
+const SCRIPTED = [
+  { match: /next experiment|propose|what should .*try|下一个/i, run: () => {
+      const exists = st.proposals.some((p) => p.id === 'p-distill');
+      if (exists) return 'The distillation proposal is already on your board, waiting for approval.';
+      st.proposals.unshift({ id: 'p-distill', title: 'Distill from SONIC, then RL fine-tune', why: 'SONIC tracks more precisely (29 mm against our 36 mm) while we fall less. Imitating its actions first may close the precision gap; RL afterwards should keep the robustness.',
+        keep: 'AMASS joint error below 32 mm with at least 96% of clips completed.', gpu: '8×H200, 3,000 iterations', lo: 80, hi: 110, cap: 130, conf: 'Medium, action extraction is a new step' });
+      render();
+      return 'The largest open gap is precision: SONIC has 29 mm joint error, we have 36 mm, while we complete more clips (96.2% against 92.2%).\n\nI drafted "Distill from SONIC, then RL fine-tune" and put it on your board. Quote $80 to $110, stopping at $130. I cannot start it until you approve it there.';
+    } },
+  { match: /stop|why did|stopped|全量/i, run: () => 'The run "All data, lr 4e-4" stopped because imagined rewards blew up at iterations 1,950, 2,200 and 2,800, which pushed the critic loss up by orders of magnitude. The fix was to clip imagined rewards and drop the worst critic samples; the next run with those fixes became PinTracker-S.' },
+  { match: /spend|budget|cost|花/i, run: () => { const s = NODES.reduce((a, n) => a + n.cost, 0); return `This project has spent ${usd(s)} on finished runs this month, out of $${BUDGET}. The two most expensive lessons were the big model on 100 h ($133, mostly to learn that width helps less than data) and the out-of-memory run ($50, now prevented by the memory check).`; } },
+];
+const CHIPS = ['Propose the next experiment', 'Why did the lr 4e-4 run stop?', 'Where did the budget go?'];
+
+async function send(text) {
+  text = text.trim(); if (!text) return;
+  say('me', text);
+  const s = SCRIPTED.find((x) => x.match.test(text));
+  if (s) { setTimeout(() => say('agent', s.run()), 350); return; }
+  if (!sampler) { say('agent', 'In this prototype I can propose the next experiment, explain a stopped run, or summarize spend. Open the page in claude.ai to ask me anything else about the project.'); return; }
+  const out = say('agent', '…');
+  try {
+    const msgs = history.slice(0, -1).slice(-10);
+    const prompt = [{ role: 'user', content: `You are the research agent inside an experiment platform. You can explain results and propose experiments, but you cannot approve spending; the user approves on the board. Answer in plain sentences, under 120 words, using only the project state below. If asked something the state does not cover, say what you would need to measure.\n\n${stateBrief()}` },
+      { role: 'assistant', content: 'Understood.' }, ...msgs.filter((m) => m.content !== '…')];
+    if (prompt[prompt.length - 1].role !== 'user') prompt.push({ role: 'user', content: text });
+    const r = await sampler(prompt, { onText: ({ text }) => { out.textContent = text; $('feed').scrollTop = $('feed').scrollHeight; }, modelTier: 'quick' });
+    out.textContent = r.text || 'No answer came back. Try asking again.';
+    history[history.length - 1].content = out.textContent;
+  } catch (e) {
+    out.textContent = e && e.code === 'rate_limited' ? 'Too many questions at once. Wait a moment and ask again.' : 'I could not answer that here. Try one of the suggestions below.';
+  }
+}
+$('form').addEventListener('submit', (e) => { e.preventDefault(); const t = $('ask').value; $('ask').value = ''; send(t); });
+$('ask').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } });
+CHIPS.forEach((c) => { const b = el('button', '', c); b.type = 'button'; b.addEventListener('click', () => send(c)); $('chips').appendChild(b); });
+
+// ---------- terminal into the CPU workspace ----------
+$('term').innerHTML = [
+  '<span class="c"># CPU workspace for this project: repo, notes, and the agent. GPU jobs go through the platform.</span>',
+  '<span class="g">ws@humanoid-tracker</span>:~/repo$ ls',
+  'supermimic/  video2g1/  movens/  NOTES.md  experiments/',
+  '<span class="g">ws@humanoid-tracker</span>:~/repo$ mimicplat status',
+  'run                          state      it      cost   cap',
+  'sonic-amass-shard2           running    -       $2.40  $6.00',
+  '<span class="g">ws@humanoid-tracker</span>:~/repo$ mimicplat quote experiments/distill.json',
+  'distill: small on 8xH200, 3,000 it   $80 (P50) .. $110 (P90)   cap $130   memory fits',
+  '<span class="g">ws@humanoid-tracker</span>:~/repo$ mimicplat approve ap-1126-7c1e2a',
+  '<span class="y">refused: approvals are made on the board by a project owner</span>',
+  '<span class="g">ws@humanoid-tracker</span>:~/repo$ <span style="opacity:.7">▍</span>',
+].join('\n');
+function setAgentView(term) {
+  $('vChat').setAttribute('aria-pressed', String(!term)); $('vTerm').setAttribute('aria-pressed', String(term));
+  $('feed').hidden = term; $('composer').hidden = term; $('term').hidden = !term;
+}
+$('vChat').addEventListener('click', () => setAgentView(false));
+$('vTerm').addEventListener('click', () => setAgentView(true));
+
+// ---------- panes on narrow screens ----------
+function showPane(name) {
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('show', p.id === name));
+  document.querySelectorAll('[data-pane]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pane === name)));
+}
+document.querySelectorAll('[data-pane]').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane)));
+
+// ---------- live spend on running jobs ----------
+setInterval(() => {
+  let changed = false;
+  for (const r of st.running) {
+    if (r.spent < r.cap * 0.97) { r.spent = Math.min(r.cap * 0.97, r.spent + r.cap * 0.004); if (r.eta === 'starting') r.eta = 'compiling'; changed = true; }
+  }
+  if (changed) { renderTop(); if (st.view === 'board') document.querySelectorAll('.card .meter').forEach((m, i) => { const r = st.running[i]; if (!r) return; m.querySelector('.fill').style.width = (r.spent / r.cap * 100).toFixed(1) + '%'; m.querySelector('.row span').textContent = `Spent ${usd(r.spent)}`; }); }
+}, 3000);
+
+function render() { renderTop(); renderTree(); if (st.view === 'detail' && st.node) renderDetail(); else renderBoard(); }
+say('agent', 'Morning. Overnight, the SONIC run on AMASS shard 2 started and is about two thirds done. Two proposals are waiting on your board: a harder held-out set ($3 to $5) and a deeper decoder ($45 to $95, with a $1 calibration first). I would approve the held-out set first, since every later comparison depends on it.');
+render();
+</script>
