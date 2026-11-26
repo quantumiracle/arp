@@ -18,14 +18,23 @@ from pathlib import Path
 import modal
 
 # The robot workload (trainer, tracker eval, container image) lives in the supermimic-repro checkout next to this repo.
-WORKLOAD_REPO = os.environ.get("SUPERMIMIC_REPO", str(Path(__file__).resolve().parents[2] / "supermimic-repro"))
-sys.path.insert(0, WORKLOAD_REPO)
+# Inside the container these packages are already mounted next to this file, so the path is only needed locally.
+_here = Path(__file__).resolve()
+WORKLOAD_REPO = os.environ.get("SUPERMIMIC_REPO", str(_here.parents[2] / "supermimic-repro") if len(_here.parents) > 2 else "")
+if WORKLOAD_REPO and os.path.isdir(WORKLOAD_REPO):
+  sys.path.insert(0, WORKLOAD_REPO)
 
 from video2g1.modal_video import image as base_image  # noqa: E402
 
 ROOT = "/vol"
 P = f"{ROOT}/platform"
-image = base_image.add_local_python_source("mimicplat")
+image = base_image.add_local_python_source("mimicplat", "arp")
+# Images a command run can use. "supermimic" is the robot workload's image; "base" is plain Python for anything else.
+IMAGES = {
+  "supermimic": image,
+  "base": modal.Image.debian_slim(python_version="3.12").apt_install("git").pip_install("numpy")
+          .add_local_python_source("mimicplat", "arp", "video2g1"),  # video2g1 only because this module imports it
+}
 vol = modal.Volume.from_name("supermimic-vol", create_if_missing=True)
 control = modal.Dict.from_name("mimicplat-control", create_if_missing=True)  # run id -> "stop" (the volume cannot reload
 app = modal.App("mimicplat", image=image)                                    # while training holds files open)
@@ -174,3 +183,132 @@ def eval_job(run_id: str, ckpt: str, data: str):
   _write(f"{P}/evals/{run_id}__{ckpt[:-3]}__{data.replace('/', '_')}.json", summary)
   vol.commit()
   return summary
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Command runs: any command on a frozen code snapshot, under the same supervisor rules as training jobs.
+#
+# Code: projects/<project>/snapshots/<run_id>.tar.gz (made by mimicplat.snapshot). Output: runs/<run_id>/ with
+# stdout.log, metrics.jsonl (rows from arp.log) and out/ (ARP_OUT). Status: platform/status/<run_id>.json.
+
+def _finite(v) -> bool:
+  import math
+  return isinstance(v, (int, float)) and math.isfinite(v)
+
+
+def _rule_hit(rule: dict, row: dict) -> str:
+  """rule: {"metric": "critic_loss", "op": ">", "value": 1000}; returns a reason when the latest row breaks it."""
+  import operator
+  ops = {">": operator.gt, "<": operator.lt, ">=": operator.ge, "<=": operator.le}
+  v = row.get(rule.get("metric"))
+  if _finite(v) and rule.get("op") in ops and ops[rule["op"]](v, float(rule["value"])):
+    return f"rule {rule['metric']} {rule['op']} {rule['value']} broken at step {row.get('step')}: {v:.4g}"
+  return ""
+
+
+def _supervise_cmd(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float, rules: list,
+                   tick: float) -> dict:
+  import json
+  import os
+  import signal
+  import subprocess
+  import tarfile
+  import time
+
+  if not cap_usd or cap_usd <= 0:
+    raise ValueError("command runs need a positive cap")
+  t0 = time.time()
+  vol.reload()
+  run_dir = f"{ROOT}/runs/{run_id}"
+  code = f"/tmp/code/{run_id}"
+  os.makedirs(f"{run_dir}/out", exist_ok=True)
+  os.makedirs(code, exist_ok=True)
+  with tarfile.open(f"{ROOT}/projects/{project}/snapshots/{run_id}.tar.gz") as tar:
+    tar.extractall(code, filter="data")
+  stdout_path, metrics_path = f"{run_dir}/stdout.log", f"{run_dir}/metrics.jsonl"
+  env = dict(os.environ, ARP_RUN_ID=run_id, ARP_PROJECT=project, ARP_METRICS=metrics_path, ARP_OUT=f"{run_dir}/out",
+             ARP_DATA=f"{ROOT}/data", PYTHONUNBUFFERED="1",
+             PYTHONPATH=":".join(p for p in (code, "/root", os.environ.get("PYTHONPATH", "")) if p))  # /root holds arp
+  status = dict(run_id=run_id, kind="command", project=project, command=command, state="running", started=t0,
+                rate_usd_h=rate, budget_usd=cap_usd)
+  status_file = f"{P}/status/{run_id}.json"
+  out = open(stdout_path, "ab")
+  proc = subprocess.Popen(["bash", "-lc", command], cwd=code, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+  last_size, last_change, reason = -1, time.time(), None
+
+  def tail(n=30):
+    try:
+      with open(stdout_path, "rb") as f:
+        f.seek(max(0, os.path.getsize(stdout_path) - 8000))
+        return f.read().decode(errors="replace").splitlines()[-n:]
+    except OSError:
+      return []
+
+  try:
+    while True:
+      try:
+        proc.wait(timeout=tick)
+      except subprocess.TimeoutExpired:
+        pass
+      now = time.time()
+      size = os.path.getsize(stdout_path) + (os.path.getsize(metrics_path) if os.path.exists(metrics_path) else 0)
+      if size != last_size:
+        last_size, last_change = size, now
+      rows = _rows(metrics_path)
+      last = rows[-1] if rows else {}
+      cost = (now - t0) / 3600 * rate
+      status.update(elapsed_h=(now - t0) / 3600, cost_usd=round(cost, 3), step=last.get("step", 0), it=last.get("step", 0),
+                    metrics={k: v for k, v in last.items() if k not in ("step", "t")}, tail=tail(), updated=now)
+      if proc.poll() is not None:
+        break
+      bad = [k for k, v in last.items() if k not in ("step", "t") and not _finite(v)]
+      if control.get(run_id) == "stop":
+        reason = ("stopped", "stop requested")
+      elif cost > cap_usd:
+        reason = ("budget_exceeded", f"${cost:.3f} > cap ${cap_usd:.3f}")
+      elif now - last_change > stall_min * 60:
+        reason = ("stalled", f"no output or metrics for {stall_min:g} min")
+      elif bad:
+        reason = ("diverged", f"non-finite {', '.join(bad)} at step {last.get('step')}")
+      else:
+        hits = [h for h in (_rule_hit(r, last) for r in rules or []) if h]
+        if hits:
+          reason = ("rule", hits[0])
+      if reason:
+        break
+      _write(status_file, status)
+      vol.commit()
+  except Exception as e:  # never report a supervisor failure as "done"
+    reason = ("failed", f"supervisor: {e!r}"[:500])
+  finally:
+    if proc.poll() is None:
+      try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        proc.wait(timeout=20)
+      except Exception:
+        os.killpg(proc.pid, signal.SIGKILL)
+    out.close()
+    now = time.time()
+    if reason is None:
+      reason = ("done", "") if proc.returncode == 0 else ("failed", f"exit code {proc.returncode}")
+    status.update(state=reason[0], reason=reason[1], exit_code=proc.returncode, updated=now, ended=now,
+                  elapsed_h=(now - t0) / 3600, cost_usd=round((now - t0) / 3600 * rate, 3), tail=tail(),
+                  outputs=sorted(os.listdir(f"{run_dir}/out"))[:200])
+    _write(status_file, status)
+    vol.commit()
+  return status
+
+
+CMD_KW = dict(volumes={ROOT: vol}, timeout=24 * 3600, cpu=2.0, memory=8192)
+
+
+@app.function(image=IMAGES["base"], **CMD_KW)
+def run_cmd_base(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float = 15.0,
+                 rules: list | None = None, tick: float = 15.0):
+  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick)
+
+
+@app.function(image=IMAGES["supermimic"], **CMD_KW)
+def run_cmd_supermimic(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float = 15.0,
+                       rules: list | None = None, tick: float = 15.0):
+  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick)

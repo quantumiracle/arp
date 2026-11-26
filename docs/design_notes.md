@@ -56,3 +56,22 @@ Delivery options, in order:
    eval passes", Modal credentials in a vault.
 3. Own loop with the Claude API tool runner (approval hooks per turn), or the Claude Agent SDK when the agent must
    edit the user's training code.
+
+## Flexible experiments (2026-11-26)
+
+Goal: every experiment gets the flexibility of the SuperMimic work (edit code, write tools, check on CPU, run,
+diagnose, report), with guardrails only where money is spent and results are judged.
+
+1. Done: command runs. `run_cmd_base` / `run_cmd_supermimic` run any command on a frozen repo snapshot
+   (`mimicplat/snapshot.py`) with a generic supervisor: hard cap, stall, non-finite metrics, metric rules
+   (`arp.log`). Lineage per run in `platform/registry/<id>.json` (commit, dirty flag, diff in
+   `projects/<p>/snapshots/<id>.diff`, command, image, hardware, rules, approval).
+2. Done: approval policy per project (auto-approve limit, daily and monthly budgets on approved caps).
+   CPU tests passed: normal finish, NaN stop, rule stop, cap stop, MCP run_command, refusal of a zero cap.
+3. Next: the agent workspace, a Modal Sandbox per project with the repository, Claude Agent SDK and these tools,
+   woken by run events.
+4. Then: workspace UI for code changes (diffs), any-command runs, notes and the eval registry.
+
+Found while testing: the volume `supermimic-vol` is at 90% of its inode limit (450k of 500k files); new files
+will fail at the limit. Platform runs should write few, larger files, and old run folders need pruning or a new
+volume for platform projects.

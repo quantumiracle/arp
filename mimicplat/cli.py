@@ -8,6 +8,9 @@
   python -m mimicplat.cli eval      RUN --ckpt ckpt_0001000.pt --data lafan1
   python -m mimicplat.cli approvals                      # spend the agent has asked for (mimicplat.mcp_server)
   python -m mimicplat.cli approve   ID [--reject]
+  python -m mimicplat.cli run --project P --repo . --cap 2 [--gpu L4] [--rule "loss>1e3"] -- python train.py
+  python -m mimicplat.cli policy    P [--auto 5 --daily 50 --month 600]
+  python -m mimicplat.cli logs      RUN
   python -m mimicplat.cli dashboard --out docs/dashboard_snapshot.html
 """
 
@@ -168,12 +171,21 @@ def cmd_eval(a):
   _spawn_eval(a.run, a.ckpt, a.data)
 
 
+def _describe(r: dict) -> str:
+  s = r["spec"]
+  if r.get("kind") == "command":
+    hw = f"{s['gpus']}x{s['gpu']}" if s.get("gpu") else "CPU"
+    return f"{s['run_id']}: `{s['command']}` on {hw}, code {(s['snapshot'].get('commit') or 'no commit')[:10]}"
+  return f"{s['name']}: {s['model']} on {s['gpus']}x{s['gpu']}, {s['iterations']:,} it, data/{s['data']}"
+
+
 def cmd_approvals(a):
   from mimicplat import approvals
   for r in approvals.pending():
-    s, q = r["spec"], r["quote"]
-    print(f"{r['id']}  {s['name']}: {s['model']} on {s['gpus']}x{s['gpu']}, {s['iterations']:,} it, data/{s['data']}")
-    print(f"  cost ${q['total_usd_p50']}..{q['total_usd_p90']}, cap ${r['cap_usd']}\n  why: {r['reason']}\n  keep if: {r['keep_if']}")
+    q = r["quote"]
+    cost = f"cost ${q['total_usd_p50']}..{q['total_usd_p90']}, " if "total_usd_p50" in q else ""
+    print(f"{r['id']}  {_describe(r)}")
+    print(f"  {cost}cap ${r['cap_usd']}\n  why: {r['reason']}\n  keep if: {r['keep_if']}")
 
 
 def cmd_approve(a):
@@ -181,12 +193,54 @@ def cmd_approve(a):
   r = approvals.get(a.id)
   if r is None:
     sys.exit(f"no approval {a.id}")
-  s = r["spec"]
-  print(f"{a.id}  {s['name']}: {s['model']} on {s['gpus']}x{s['gpu']}, {s['iterations']:,} it, cap ${r['cap_usd']}\n  why: {r['reason']}")
+  print(f"{a.id}  {_describe(r)}, cap ${r['cap_usd']}\n  why: {r['reason']}")
   if not a.reject and not a.yes and input(f"approve spending up to ${r['cap_usd']}? [y/N] ").strip().lower() != "y":
     sys.exit("not approved")
   r = approvals.decide(a.id, approve=not a.reject)
   print(f"{a.id} {r['state']}")
+  if r["state"] == "approved" and r.get("kind") == "command":
+    from mimicplat import commands
+    print(f"launched {commands.launch(a.id)['run_id']}")
+
+
+def _parse_rule(text: str) -> dict:
+  import re
+  m = re.fullmatch(r"\s*([\w.]+)\s*(>=|<=|>|<)\s*([-+0-9.eE]+)\s*", text)
+  if not m:
+    sys.exit(f"bad --rule {text!r}: write it like 'critic_loss>1000'")
+  return dict(metric=m[1], op=m[2], value=float(m[3]))
+
+
+def cmd_run(a):
+  from mimicplat import commands
+  if a.command and a.command[0] == "--":
+    a.command = a.command[1:]
+  if not a.command:
+    sys.exit("give the command after --, e.g. -- python train.py")
+  out = commands.request(a.project, a.repo, " ".join(a.command), a.cap, a.reason, a.keep_if, image=a.image, gpu=a.gpu or "",
+                         gpus=a.gpus, rules=[_parse_rule(r) for r in a.rule], stall_min=a.stall_min)
+  snap = out["snapshot"]
+  print(f"{out['run_id']}: {'CPU' if not a.gpu else f'{a.gpus}x{a.gpu}'} at ${out['rate_usd_h']}/h, cap ${out['cap_usd']} "
+        f"(at most {out['max_hours']} h); code {snap.get('commit', '')[:10] or 'no commit'}{' + uncommitted changes' if snap.get('dirty') else ''}, "
+        f"{snap['files']} files")
+  if out.get("launched"):
+    print(f"approved by policy and launched ({out['policy']})")
+  else:
+    print(f"waiting for approval: {out['policy']}\n  approve with: python -m mimicplat.cli approve {out['approval_id']}")
+
+
+def cmd_policy(a):
+  from mimicplat import approvals
+  p = approvals.set_policy(a.project, auto_usd=a.auto, daily_usd=a.daily, month_usd=a.month) if any(
+    v is not None for v in (a.auto, a.daily, a.month)) else approvals.policy(a.project)
+  c = approvals.committed(a.project)
+  print(f"{a.project}: auto-approve runs capped at or below ${p['auto_usd']:.2f}; approved caps today ${c['today']:.2f} of "
+        f"${p['daily_usd']:.2f}, this month ${c['month']:.2f} of ${p['month_usd']:.2f}")
+
+
+def cmd_logs(a):
+  from mimicplat import commands
+  print(commands.logs(a.run, a.lines) or f"no output yet for {a.run}")
 
 
 def cmd_dashboard(a):
@@ -215,6 +269,14 @@ def main():
   s = sub.add_parser("approvals"); s.set_defaults(f=cmd_approvals)
   s = sub.add_parser("approve"); s.add_argument("id"); s.add_argument("--reject", action="store_true")
   s.add_argument("--yes", action="store_true"); s.set_defaults(f=cmd_approve)
+  s = sub.add_parser("run"); s.add_argument("--project", required=True); s.add_argument("--repo", default=".")
+  s.add_argument("--cap", type=float, required=True); s.add_argument("--gpu", default=""); s.add_argument("--gpus", type=int, default=1)
+  s.add_argument("--image", default="base"); s.add_argument("--rule", action="append", default=[]); s.add_argument("--stall-min", type=float, default=15.0)
+  s.add_argument("--reason", default="manual run"); s.add_argument("--keep-if", default=""); s.add_argument("command", nargs=argparse.REMAINDER)
+  s.set_defaults(f=cmd_run)
+  s = sub.add_parser("policy"); s.add_argument("project"); s.add_argument("--auto", type=float); s.add_argument("--daily", type=float)
+  s.add_argument("--month", type=float); s.set_defaults(f=cmd_policy)
+  s = sub.add_parser("logs"); s.add_argument("run"); s.add_argument("--lines", type=int, default=80); s.set_defaults(f=cmd_logs)
   s = sub.add_parser("dashboard"); s.add_argument("--out", default="docs/dashboard_snapshot.html"); s.set_defaults(f=cmd_dashboard)
   a = ap.parse_args()
   a.f(a)

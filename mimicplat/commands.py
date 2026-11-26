@@ -1,0 +1,75 @@
+"""Command runs from the client side (CLI and MCP server): freeze the code, ask for approval, launch an approved run.
+
+A command run is anything the project can execute (`python train.py --lr 3e-4`, a sweep script, an eval), on a
+snapshot of the repository taken when approval is requested. The approval therefore covers exactly that code.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import time
+
+import modal
+
+from mimicplat import approvals, snapshot
+from mimicplat.cli import APP, P, _vol, _write_json
+from mimicplat.prices import GPUS, run_rate
+
+IMAGES = ("base", "supermimic")
+
+
+def request(project: str, repo: str, command: str, cap_usd: float, reason: str, keep_if: str, image: str = "base",
+            gpu: str = "", gpus: int = 1, rules: list | None = None, stall_min: float = 15.0, launch_if_approved: bool = True) -> dict:
+  if image not in IMAGES:
+    raise ValueError(f"image must be one of {IMAGES}")
+  if gpu and gpu not in GPUS:
+    raise ValueError(f"gpu must be empty (CPU) or one of {sorted(GPUS)}")
+  if not cap_usd or cap_usd < 0.001:
+    raise ValueError("cap_usd must be at least $0.001: every run needs a hard cap")
+  for r in rules or []:
+    if set(r) != {"metric", "op", "value"} or r["op"] not in (">", "<", ">=", "<="):
+      raise ValueError(f"bad rule {r}: use {{'metric': name, 'op': '>'|'<'|'>='|'<=', 'value': number}}")
+  run_id = f"{project}-{time.strftime('%m%d-%H%M%S')}"
+  data, info = snapshot.take(repo)
+  diff = info.pop("diff")
+  with _vol().batch_upload(force=True) as b:
+    b.put_file(io.BytesIO(data), f"projects/{project}/snapshots/{run_id}.tar.gz")
+    if diff:
+      b.put_file(io.BytesIO(diff.encode()), f"projects/{project}/snapshots/{run_id}.diff")
+  rate = run_rate(gpu, gpus)
+  payload = dict(kind="command", run_id=run_id, project=project, command=command, image=image, gpu=gpu, gpus=gpus,
+                 rules=rules or [], stall_min=stall_min, snapshot=info)
+  quote = dict(budget_usd=cap_usd, rate_usd_h=rate, max_hours=round(cap_usd / rate, 2),
+               basis="hard cap; speed not quoted for free-form commands", confidence="cap only")
+  rec = approvals.request(json.dumps(payload), quote, reason, keep_if, kind="command", project=project, cap_usd=cap_usd)
+  out = dict(approval_id=rec["id"], state=rec["state"], run_id=run_id, cap_usd=rec["cap_usd"], rate_usd_h=rate,
+             max_hours=quote["max_hours"], policy=rec.get("policy_note"), snapshot=info)
+  if rec["state"] == "approved" and launch_if_approved:
+    out.update(launch(rec["id"]))
+  return out
+
+
+def launch(approval_id: str) -> dict:
+  rec = approvals.get(approval_id)
+  if rec is None or rec.get("kind") != "command":
+    raise KeyError(f"no command approval {approval_id}")
+  pl = rec["payload"]
+  approvals.consume(approval_id, pl["run_id"])
+  fn = modal.Function.from_name(APP, f"run_cmd_{pl['image']}")
+  if pl["gpu"]:
+    fn = fn.with_options(gpu=pl["gpu"] if pl["gpus"] == 1 else f"{pl['gpu']}:{pl['gpus']}")
+  call = fn.spawn(pl["run_id"], pl["project"], pl["command"], rec["cap_usd"], rec["quote"]["rate_usd_h"], pl["stall_min"], pl["rules"])
+  _write_json(f"{P}/registry/{pl['run_id']}.json", dict(run_id=pl["run_id"], mode="command", kind="command", project=pl["project"],
+              command=pl["command"], image=pl["image"], gpu=pl["gpu"], gpus=pl["gpus"], rules=pl["rules"], snapshot=pl["snapshot"],
+              quote=rec["quote"], approval_id=approval_id, approved_by=rec.get("decided_by"), reason=rec["reason"],
+              keep_if=rec["keep_if"], call_id=call.object_id, created=time.time()))
+  return dict(launched=True, run_id=pl["run_id"], call_id=call.object_id)
+
+
+def logs(run_id: str, lines: int = 80) -> str:
+  try:
+    raw = b"".join(_vol().read_file(f"runs/{run_id}/stdout.log"))
+  except Exception:
+    return ""
+  return "\n".join(raw.decode(errors="replace").splitlines()[-lines:])

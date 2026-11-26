@@ -21,10 +21,11 @@ from mimicplat.estimate import quote as make_quote
 from mimicplat.spec import Spec
 
 mcp = FastMCP("mimicplat", instructions=(
-  "Experiment platform for robot policy training on cloud GPUs. Loop: read history and results, propose one run "
-  "with a reason and a keep rule, quote it, request approval, wait until a person approves, submit, watch status, "
-  "evaluate the final checkpoint, and decide from the eval score, not the training curve. Never ask the user to "
-  "approve on your behalf through other tools; tell them the approve command and wait."))
+  "Experiment platform on cloud GPUs. You work in the project's repository: change code, write scripts, check them on "
+  "CPU, then run anything with run_command (a frozen snapshot of the repo, a hard dollar cap, optional stop rules on "
+  "metrics the script reports with arp.log). Runs under the project's auto-approve limit start at once; others wait "
+  "for a person. Watch status and logs, diagnose failures from the log tail, and decide from the fixed eval, not the "
+  "training curve. Never approve on the user's behalf through other tools; tell them the approve command and wait."))
 
 
 def _spec(spec: dict) -> Spec:
@@ -63,6 +64,36 @@ def request_approval(spec: dict, reason: str, keep_if: str) -> dict:
 
 
 @mcp.tool()
+def run_command(project: str, command: str, cap_usd: float, reason: str, keep_if: str, repo: str = ".", gpu: str = "",
+                gpus: int = 1, image: str = "base", rules: list[dict] | None = None, stall_min: float = 15.0) -> dict:
+  """Run any command on a snapshot of the repository (tracked and untracked files, uncommitted changes included).
+
+  gpu: "" for CPU only, or H100, H200, A100-80GB, L40S, L4. image: "base" (Python 3.12 + numpy; pip install in the
+  command if needed) or "supermimic". rules: stop the run when the latest arp.log row breaks one, e.g.
+  [{"metric": "critic_loss", "op": ">", "value": 1000}]. Non-finite metrics, a stall of stall_min minutes and the
+  cap always stop it. Starts at once when the project's policy auto-approves the cap; otherwise returns an approval id."""
+  from mimicplat import commands
+  try:
+    return commands.request(project, repo, command, cap_usd, reason, keep_if, image=image, gpu=gpu, gpus=gpus,
+                            rules=rules, stall_min=stall_min)
+  except ValueError as e:
+    return dict(error=str(e))
+
+
+@mcp.tool()
+def logs(run_id: str, lines: int = 80) -> str:
+  """Last lines of a command run's output (stdout and stderr)."""
+  from mimicplat import commands
+  return commands.logs(run_id, lines) or "no output yet"
+
+
+@mcp.tool()
+def budget(project: str) -> dict:
+  """The project's approval policy and the caps already approved today and this month."""
+  return dict(policy=approvals.policy(project), committed=approvals.committed(project))
+
+
+@mcp.tool()
 def approval_state(approval_id: str) -> dict:
   """Current state of an approval: pending, approved, rejected or used."""
   rec = approvals.get(approval_id)
@@ -78,6 +109,9 @@ def submit(approval_id: str) -> dict:
     return dict(error=f"no approval {approval_id}")
   if rec["state"] != "approved":
     return dict(error=f"approval {approval_id} is {rec['state']}; ask the user to approve it first")
+  if rec.get("kind") == "command":
+    from mimicplat import commands
+    return commands.launch(approval_id)
   s = Spec(**rec["spec"])
   run_id = f"{s.name}-{time.strftime('%m%d-%H%M%S')}"
   approvals.consume(approval_id, run_id)

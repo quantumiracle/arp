@@ -8,6 +8,12 @@ GPUS = {  # name: (usd per GPU-hour, memory GB, relative speed vs H100 for these
   "L40S": (1.95, 48, 0.45),
   "L4": (0.80, 24, 0.2),
 }
+CPU_RATE = 0.10  # usd per hour for a CPU-only run (2 cores, 8 GB) on Modal, rounded up
+
+
+def run_rate(gpu: str, gpus: int = 1) -> float:
+  """Hourly price of a command run: CPU only when gpu is empty."""
+  return CPU_RATE if not gpu else GPUS[gpu][0] * gpus
 
 DATA_HOURS = {  # motion hours per clip folder (frac 1.0)
   "lafan1": 2.45,
