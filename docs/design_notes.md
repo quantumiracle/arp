@@ -68,9 +68,18 @@ diagnose, report), with guardrails only where money is spent and results are jud
    `projects/<p>/snapshots/<id>.diff`, command, image, hardware, rules, approval).
 2. Done: approval policy per project (auto-approve limit, daily and monthly budgets on approved caps).
    CPU tests passed: normal finish, NaN stop, rule stop, cap stop, MCP run_command, refusal of a zero cap.
-3. Next: the agent workspace, a Modal Sandbox per project with the repository, Claude Agent SDK and these tools,
-   woken by run events.
-4. Then: workspace UI for code changes (diffs), any-command runs, notes and the eval registry.
+3. Done, except the Claude call itself (needs the owner's key): the project agent (`mimicplat/agent_app.py`), one
+   Modal function per turn on a git workspace in the volume `arp-workspaces`, Claude Agent SDK with the platform MCP
+   tools, session resume across turns, and run-end events that start a turn. Tested: workspace init and refusal of
+   a second init, workspace info, the missing-key path, agent approvals refused. Chosen over a Modal Sandbox because
+   function containers already have Modal credentials for the platform tools; an interactive terminal can use a
+   Sandbox later.
+4. Done: the live project page (`web/project.html`, `/p?name=`) over `web/api.py`: approvals with approve and
+   reject, running runs with spend and stop, all runs with lineage and logs, workspace diff and commits, notes, and
+   the agent transcript with a message box. Not done: the eval registry.
+
+Open: the eval registry (fixed tests per project, changes need approval); an authenticated platform API so the
+agent container needs no Modal credentials; an interactive terminal into the workspace; pruning `supermimic-vol`.
 
 Found while testing: the volume `supermimic-vol` is at 90% of its inode limit (450k of 500k files); new files
 will fail at the limit. Platform runs should write few, larger files, and old run folders need pruning or a new

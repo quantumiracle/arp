@@ -207,7 +207,7 @@ def _rule_hit(rule: dict, row: dict) -> str:
 
 
 def _supervise_cmd(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float, rules: list,
-                   tick: float) -> dict:
+                   tick: float, wake_agent: bool = False) -> dict:
   import json
   import os
   import signal
@@ -296,6 +296,16 @@ def _supervise_cmd(run_id: str, project: str, command: str, cap_usd: float, rate
                   outputs=sorted(os.listdir(f"{run_dir}/out"))[:200])
     _write(status_file, status)
     vol.commit()
+    if wake_agent:  # the agent that started this run hears how it ended
+      try:
+        tail_txt = "\n".join(status["tail"][-15:])
+        modal.Function.from_name("mimicplat-agent", "agent_turn").spawn(
+          project, f"Run {run_id} ended: {status['state']}{' (' + status['reason'] + ')' if status['reason'] else ''}. "
+                   f"Cost ${status['cost_usd']}. Last metrics: {status.get('metrics')}. Last output:\n{tail_txt}", "event")
+      except Exception as e:
+        status["wake_error"] = repr(e)[:200]
+        _write(status_file, status)
+        vol.commit()
   return status
 
 
@@ -304,11 +314,11 @@ CMD_KW = dict(volumes={ROOT: vol}, timeout=24 * 3600, cpu=2.0, memory=8192)
 
 @app.function(image=IMAGES["base"], **CMD_KW)
 def run_cmd_base(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float = 15.0,
-                 rules: list | None = None, tick: float = 15.0):
-  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick)
+                 rules: list | None = None, tick: float = 15.0, wake_agent: bool = False):
+  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick, wake_agent)
 
 
 @app.function(image=IMAGES["supermimic"], **CMD_KW)
 def run_cmd_supermimic(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float = 15.0,
-                       rules: list | None = None, tick: float = 15.0):
-  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick)
+                       rules: list | None = None, tick: float = 15.0, wake_agent: bool = False):
+  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick, wake_agent)

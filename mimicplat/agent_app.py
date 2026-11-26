@@ -1,0 +1,167 @@
+"""The project agent: Claude (via the Claude Agent SDK) working in the project's workspace on Modal.
+
+  modal secret create arp-anthropic ANTHROPIC_API_KEY=...   # once, by the account owner
+  ARP_WITH_KEY=1 modal deploy mimicplat/agent_app.py
+  python -m mimicplat.cli workspace init --project P --repo .   # copy the repository into the workspace
+  python -m mimicplat.cli ask --project P "find out why the last run diverged"
+
+Each call of agent_turn is one turn: the agent reads the message, works in /ws/<project>/repo with the usual coding
+tools and the platform tools (run_command, status, logs, ...), and stops. The conversation resumes across turns
+(session state lives on the workspace volume). When a command run the agent started ends, the supervisor calls
+agent_turn with what happened, so the agent picks up the result without anyone polling.
+
+Workspace volume "arp-workspaces": /ws/<project>/repo (git checkout), /ws/<project>/agent/ (session id, transcript),
+/ws/<project>/claude/ (Agent SDK state). Kept apart from the training volume, which is near its file-count limit.
+
+Guardrails: spending goes through run_command and the project's approval policy; the agent has no approve tool and
+shell commands that reach for the approval or policy CLI, or the Modal CLI, are denied. Known gap: the container
+holds Modal credentials, so code the agent writes could still call the approval store directly. A production
+version runs the agent without workspace credentials and reaches the platform through an authenticated API.
+"""
+
+from __future__ import annotations
+
+import modal
+
+WS = "/ws"
+ws_vol = modal.Volume.from_name("arp-workspaces", create_if_missing=True)
+image = (modal.Image.debian_slim(python_version="3.12").apt_install("git")
+         .pip_install("claude-agent-sdk", "mcp>=1.2,<2", "modal==1.2.6", "numpy")
+         .env({"ARP_ROLE": "agent"})
+         .add_local_python_source("mimicplat", "arp"))
+app = modal.App("mimicplat-agent", image=image)
+
+
+def _secrets():
+  """The Anthropic key secret. Deploy with ARP_WITH_KEY=1 once the owner has created it; without it the app still
+  deploys, so the workspace tools work and agent_turn explains what is missing."""
+  import os
+  return [modal.Secret.from_name("arp-anthropic")] if os.environ.get("ARP_WITH_KEY") == "1" else []
+
+RULES = """You are the research agent for the project "{project}" on the mimicplat experiment platform.
+The repository is your working directory. Work like a careful researcher: read the code and the notes in NOTES.md,
+change code, write small scripts, check them quickly on CPU, then run experiments with the run_command tool.
+- Every run needs a hard dollar cap and a keep rule: the eval result that would make it worth keeping.
+- Runs under the project's auto-approve limit start at once; others wait for a person. If a run waits, say what you
+  asked for and stop. Never try to approve spending yourself.
+- Have scripts report metrics with `import arp; arp.log(step, name=value)` and write kept files to `arp.out_dir()`.
+  Add stop rules for failure signs you can predict (for example a loss above a bound).
+- Judge results with the project's fixed evaluation, not the training curve.
+- Commit code changes with clear messages before running them, so each run points at a commit.
+- Keep NOTES.md current: what you tried, what happened, what you would do next.
+End each turn with a short plain summary for the user: what you did, what is running, what you need from them."""
+
+
+def _log(project: str, row: dict):
+  import json
+  import os
+  import time
+  p = f"{WS}/{project}/agent/transcript.jsonl"
+  os.makedirs(os.path.dirname(p), exist_ok=True)
+  with open(p, "a") as f:
+    f.write(json.dumps({"t": time.time(), **row}) + "\n")
+
+
+@app.function(volumes={WS: ws_vol}, secrets=_secrets(), timeout=3600, cpu=2.0, memory=8192)
+async def agent_turn(project: str, message: str, source: str = "user", max_budget_usd: float = 2.0, max_turns: int = 40,
+                     model: str = "claude-opus-5-5") -> dict:
+  import os
+
+  from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, TextBlock, ToolUseBlock, query
+
+  if not os.environ.get("ANTHROPIC_API_KEY"):
+    msg = ("no Anthropic key: the account owner runs `modal secret create arp-anthropic ANTHROPIC_API_KEY=...` "
+           "and redeploys with `ARP_WITH_KEY=1 modal deploy mimicplat/agent_app.py`")
+    if os.path.isdir(f"{WS}/{project}"):
+      _log(project, {"role": source, "text": message})
+      _log(project, {"role": "error", "text": msg})
+      ws_vol.commit()
+    return {"error": msg}
+  ws_vol.reload()
+  root = f"{WS}/{project}"
+  repo, sid_file = f"{root}/repo", f"{root}/agent/session.txt"
+  if not os.path.isdir(repo):
+    return {"error": f"no workspace for {project}; run `mimicplat.cli workspace init` first"}
+  resume = open(sid_file).read().strip() if os.path.exists(sid_file) else None
+  _log(project, {"role": source, "text": message})
+  options = ClaudeAgentOptions(
+    cwd=repo,
+    system_prompt={"type": "preset", "preset": "claude_code", "append": RULES.format(project=project)},
+    mcp_servers={"mimicplat": {"command": "python", "args": ["-m", "mimicplat.mcp_server"], "env": {"ARP_ROLE": "agent", "ARP_PROJECT": project, "ARP_REPO": repo}}},
+    allowed_tools=["Read", "Glob", "Grep", "Edit", "Write", "Bash", "WebSearch", "WebFetch", "mcp__mimicplat__*"],
+    disallowed_tools=["Bash(*mimicplat.cli approve*)", "Bash(*mimicplat.cli policy*)", "Bash(modal *)", "Bash(*/modal *)",
+                      "mcp__mimicplat__request_approval"],
+    permission_mode="dontAsk",
+    setting_sources=[],
+    resume=resume,
+    max_turns=max_turns,
+    max_budget_usd=max_budget_usd,
+    model=model,
+    env={"CLAUDE_CONFIG_DIR": f"{root}/claude", "ARP_PROJECT": project, "ARP_ROLE": "agent"},
+  )
+  final, cost, sid, subtype = "", None, resume, ""
+  try:
+    async for m in query(prompt=message, options=options):
+      if isinstance(m, AssistantMessage):
+        for b in m.content:
+          if isinstance(b, TextBlock) and b.text.strip():
+            _log(project, {"role": "agent", "text": b.text})
+            final = b.text
+          elif isinstance(b, ToolUseBlock):
+            _log(project, {"role": "tool", "name": b.name, "input": {k: str(v)[:300] for k, v in (b.input or {}).items()}})
+      elif isinstance(m, ResultMessage):
+        sid, cost, subtype = m.session_id, m.total_cost_usd, m.subtype
+  except Exception as e:  # a failed turn is reported, never swallowed
+    _log(project, {"role": "error", "text": repr(e)[:500]})
+    subtype = subtype or "error"
+  if sid:
+    os.makedirs(os.path.dirname(sid_file), exist_ok=True)
+    open(sid_file, "w").write(sid)
+  _log(project, {"role": "result", "subtype": subtype, "cost_usd": cost})
+  ws_vol.commit()
+  return {"project": project, "reply": final, "subtype": subtype, "agent_cost_usd": cost, "session_id": sid}
+
+
+@app.function(volumes={WS: ws_vol}, timeout=900)
+def init_workspace(project: str, bundle: bytes, diff: str = "") -> dict:
+  """Clone the uploaded git bundle into /ws/<project>/repo (once) and apply uncommitted changes."""
+  import os
+  import subprocess
+  root = f"{WS}/{project}"
+  repo = f"{root}/repo"
+  if os.path.isdir(repo):
+    return {"project": project, "created": False, "note": "workspace already exists; the agent keeps working in it"}
+  os.makedirs(root, exist_ok=True)
+  open(f"{root}/init.bundle", "wb").write(bundle)
+  subprocess.run(["git", "clone", "-q", f"{root}/init.bundle", repo], check=True)
+  if diff:
+    p = subprocess.run(["git", "-C", repo, "apply", "-"], input=diff.encode(), capture_output=True)
+    if p.returncode:
+      return {"project": project, "created": True, "note": "cloned; uncommitted changes did not apply: " + p.stderr.decode()[:300]}
+  subprocess.run(["git", "-C", repo, "config", "user.name", "mimicplat agent"], check=True)
+  subprocess.run(["git", "-C", repo, "config", "user.email", "agent@mimicplat.local"], check=True)
+  if not os.path.exists(f"{repo}/NOTES.md"):
+    open(f"{repo}/NOTES.md", "w").write(f"# {project}\n\nResearch notes kept by the agent.\n")
+  ws_vol.commit()
+  head = subprocess.run(["git", "-C", repo, "log", "-1", "--oneline"], capture_output=True, text=True).stdout.strip()
+  return {"project": project, "created": True, "head": head}
+
+
+@app.function(volumes={WS: ws_vol}, timeout=120)
+def workspace_info(project: str, transcript_lines: int = 200) -> dict:
+  """Recent transcript, git log and uncommitted diff of a workspace, for the UI."""
+  import json
+  import os
+  import subprocess
+  ws_vol.reload()
+  root, repo = f"{WS}/{project}", f"{WS}/{project}/repo"
+  if not os.path.isdir(repo):
+    return {"exists": False}
+  g = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True).stdout
+  rows = []
+  p = f"{root}/agent/transcript.jsonl"
+  if os.path.exists(p):
+    rows = [json.loads(line) for line in open(p).read().splitlines()[-transcript_lines:] if line.strip()]
+  notes = open(f"{repo}/NOTES.md").read()[:20000] if os.path.exists(f"{repo}/NOTES.md") else ""
+  return {"exists": True, "transcript": rows, "log": g("log", "-20", "--pretty=%h\t%an\t%ar\t%s"), "diff": g("diff", "HEAD")[:100000],
+          "status": g("status", "--short"), "notes": notes}

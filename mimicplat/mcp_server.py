@@ -64,7 +64,7 @@ def request_approval(spec: dict, reason: str, keep_if: str) -> dict:
 
 
 @mcp.tool()
-def run_command(project: str, command: str, cap_usd: float, reason: str, keep_if: str, repo: str = ".", gpu: str = "",
+def run_command(command: str, cap_usd: float, reason: str, keep_if: str, project: str = "", repo: str = "", gpu: str = "",
                 gpus: int = 1, image: str = "base", rules: list[dict] | None = None, stall_min: float = 15.0) -> dict:
   """Run any command on a snapshot of the repository (tracked and untracked files, uncommitted changes included).
 
@@ -72,10 +72,14 @@ def run_command(project: str, command: str, cap_usd: float, reason: str, keep_if
   command if needed) or "supermimic". rules: stop the run when the latest arp.log row breaks one, e.g.
   [{"metric": "critic_loss", "op": ">", "value": 1000}]. Non-finite metrics, a stall of stall_min minutes and the
   cap always stop it. Starts at once when the project's policy auto-approves the cap; otherwise returns an approval id."""
+  import os
   from mimicplat import commands
+  project = project or os.environ.get("ARP_PROJECT", "")
+  if not project:
+    return dict(error="give the project name")
   try:
-    return commands.request(project, repo, command, cap_usd, reason, keep_if, image=image, gpu=gpu, gpus=gpus,
-                            rules=rules, stall_min=stall_min)
+    return commands.request(project, repo or os.environ.get("ARP_REPO", "."), command, cap_usd, reason, keep_if, image=image,
+                            gpu=gpu, gpus=gpus, rules=rules, stall_min=stall_min, wake_agent=os.environ.get("ARP_ROLE") == "agent")
   except ValueError as e:
     return dict(error=str(e))
 

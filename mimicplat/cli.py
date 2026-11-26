@@ -11,6 +11,8 @@
   python -m mimicplat.cli run --project P --repo . --cap 2 [--gpu L4] [--rule "loss>1e3"] -- python train.py
   python -m mimicplat.cli policy    P [--auto 5 --daily 50 --month 600]
   python -m mimicplat.cli logs      RUN
+  python -m mimicplat.cli workspace init|show --project P [--repo .]   # the agent's copy of the repository
+  python -m mimicplat.cli ask       --project P "message"               # one agent turn (mimicplat/agent_app.py)
   python -m mimicplat.cli dashboard --out docs/dashboard_snapshot.html
 """
 
@@ -243,6 +245,36 @@ def cmd_logs(a):
   print(commands.logs(a.run, a.lines) or f"no output yet for {a.run}")
 
 
+def cmd_workspace(a):
+  import subprocess
+  import tempfile
+  from pathlib import Path
+  fn = modal.Function.from_name("mimicplat-agent", "workspace_info" if a.action == "show" else "init_workspace")
+  if a.action == "show":
+    info = fn.remote(a.project)
+    if not info.get("exists"):
+      sys.exit(f"no workspace for {a.project}")
+    print(info["log"] or "(no commits)", "\n", info["status"] or "(clean)", sep="")
+    for r in info["transcript"][-20:]:
+      print(f"[{r['role']}] {r.get('text') or r.get('name') or r.get('subtype')}"[:300])
+    return
+  repo = Path(a.repo).resolve()
+  with tempfile.TemporaryDirectory() as d:
+    b = Path(d, "repo.bundle")
+    subprocess.run(["git", "-C", str(repo), "bundle", "create", str(b), "--all"], check=True, capture_output=True)
+    diff = subprocess.run(["git", "-C", str(repo), "diff", "HEAD"], capture_output=True, text=True).stdout
+    print(fn.remote(a.project, b.read_bytes(), diff))
+
+
+def cmd_ask(a):
+  fn = modal.Function.from_name("mimicplat-agent", "agent_turn")
+  if a.background:
+    print(f"agent turn started (call {fn.spawn(a.project, ' '.join(a.message)).object_id}); read it with: workspace show {a.project}")
+    return
+  out = fn.remote(a.project, " ".join(a.message), max_budget_usd=a.budget)
+  print(out.get("error") or out.get("reply"), f"\n(agent cost ${out.get('agent_cost_usd')})" if out.get("agent_cost_usd") is not None else "")
+
+
 def cmd_dashboard(a):
   from mimicplat.dashboard import build
   with concurrent.futures.ThreadPoolExecutor(3) as ex:
@@ -277,6 +309,10 @@ def main():
   s = sub.add_parser("policy"); s.add_argument("project"); s.add_argument("--auto", type=float); s.add_argument("--daily", type=float)
   s.add_argument("--month", type=float); s.set_defaults(f=cmd_policy)
   s = sub.add_parser("logs"); s.add_argument("run"); s.add_argument("--lines", type=int, default=80); s.set_defaults(f=cmd_logs)
+  s = sub.add_parser("workspace"); s.add_argument("action", choices=["init", "show"]); s.add_argument("--project", required=True)
+  s.add_argument("--repo", default="."); s.set_defaults(f=cmd_workspace)
+  s = sub.add_parser("ask"); s.add_argument("--project", required=True); s.add_argument("--budget", type=float, default=2.0)
+  s.add_argument("--background", action="store_true"); s.add_argument("message", nargs="+"); s.set_defaults(f=cmd_ask)
   s = sub.add_parser("dashboard"); s.add_argument("--out", default="docs/dashboard_snapshot.html"); s.set_defaults(f=cmd_dashboard)
   a = ap.parse_args()
   a.f(a)

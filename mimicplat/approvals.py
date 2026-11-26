@@ -36,6 +36,9 @@ def policy(project: str) -> dict:
 
 
 def set_policy(project: str, **kw) -> dict:
+  import os
+  if os.environ.get("ARP_ROLE") == "agent":
+    raise PermissionError("the agent cannot change the budget policy")
   p = {**policy(project), **{k: float(v) for k, v in kw.items() if v is not None}}
   _d(POLICY)[project] = p
   return p
@@ -93,6 +96,9 @@ def pending() -> list[dict]:
 
 
 def decide(aid: str, approve: bool, by: str = "cli") -> dict:
+  import os
+  if os.environ.get("ARP_ROLE") == "agent":  # a speed bump, not a security boundary (see agent_app.py)
+    raise PermissionError("the agent cannot decide approvals")
   rec = get(aid)
   if rec is None:
     raise KeyError(f"no approval {aid}")

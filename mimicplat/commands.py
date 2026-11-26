@@ -20,7 +20,7 @@ IMAGES = ("base", "supermimic")
 
 
 def request(project: str, repo: str, command: str, cap_usd: float, reason: str, keep_if: str, image: str = "base",
-            gpu: str = "", gpus: int = 1, rules: list | None = None, stall_min: float = 15.0, launch_if_approved: bool = True) -> dict:
+            gpu: str = "", gpus: int = 1, rules: list | None = None, stall_min: float = 15.0, launch_if_approved: bool = True, wake_agent: bool = False) -> dict:
   if image not in IMAGES:
     raise ValueError(f"image must be one of {IMAGES}")
   if gpu and gpu not in GPUS:
@@ -39,7 +39,7 @@ def request(project: str, repo: str, command: str, cap_usd: float, reason: str, 
       b.put_file(io.BytesIO(diff.encode()), f"projects/{project}/snapshots/{run_id}.diff")
   rate = run_rate(gpu, gpus)
   payload = dict(kind="command", run_id=run_id, project=project, command=command, image=image, gpu=gpu, gpus=gpus,
-                 rules=rules or [], stall_min=stall_min, snapshot=info)
+                 rules=rules or [], stall_min=stall_min, snapshot=info, wake_agent=wake_agent)
   quote = dict(budget_usd=cap_usd, rate_usd_h=rate, max_hours=round(cap_usd / rate, 2),
                basis="hard cap; speed not quoted for free-form commands", confidence="cap only")
   rec = approvals.request(json.dumps(payload), quote, reason, keep_if, kind="command", project=project, cap_usd=cap_usd)
@@ -59,7 +59,8 @@ def launch(approval_id: str) -> dict:
   fn = modal.Function.from_name(APP, f"run_cmd_{pl['image']}")
   if pl["gpu"]:
     fn = fn.with_options(gpu=pl["gpu"] if pl["gpus"] == 1 else f"{pl['gpu']}:{pl['gpus']}")
-  call = fn.spawn(pl["run_id"], pl["project"], pl["command"], rec["cap_usd"], rec["quote"]["rate_usd_h"], pl["stall_min"], pl["rules"])
+  call = fn.spawn(pl["run_id"], pl["project"], pl["command"], rec["cap_usd"], rec["quote"]["rate_usd_h"], pl["stall_min"], pl["rules"],
+                  wake_agent=pl.get("wake_agent", False))
   _write_json(f"{P}/registry/{pl['run_id']}.json", dict(run_id=pl["run_id"], mode="command", kind="command", project=pl["project"],
               command=pl["command"], image=pl["image"], gpu=pl["gpu"], gpus=pl["gpus"], rules=pl["rules"], snapshot=pl["snapshot"],
               quote=rec["quote"], approval_id=approval_id, approved_by=rec.get("decided_by"), reason=rec["reason"],

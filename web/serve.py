@@ -5,6 +5,8 @@
   /app        project workspace
   /about      public product page
   /api/feed   today's feed as JSON (web/feed.py, cached 30 min)
+  /p          live project page (real runs, approvals, agent workspace); data from /api/* in web/api.py
+              Live data needs modal: run this server with the ARP virtualenv, `.venv/bin/python web/serve.py`.
   /pages      list of every page
 
 The pages are written for claude.ai artifacts, which add the document skeleton (doctype, charset, viewport, a small
@@ -22,8 +24,9 @@ import sys
 
 WEB = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(WEB))
+sys.path.insert(0, str(WEB.parent))  # the mimicplat package, for live data
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8800
-ROUTES = {"": "login.html", "login": "login.html", "home": "home.html", "app": "workspace.html", "about": "landing.html"}
+ROUTES = {"p": "project.html", "": "login.html", "login": "login.html", "home": "home.html", "app": "workspace.html", "about": "landing.html"}
 PAGES = [
   ("workspace.html", "Workspace", "Daily project screen: experiment lineage, the approval board, the agent and a terminal.",
    "https://claude.ai/artifact/ChByxyYo4R8HCXDB9fYPuq"),
@@ -62,9 +65,48 @@ p {{ margin: 6px 0 0; color: var(--muted); }}
 <main><h1>ARP pages</h1><p>Local copies of the prototypes in web/. Edit a file and reload.</p><ul>{rows}</ul></main>"""
 
 
+def _json(h, code: int, obj):
+  data = json.dumps(obj, default=str).encode()
+  h.send_response(code); h.send_header("Content-Type", "application/json"); h.send_header("Cache-Control", "no-store")
+  h.send_header("Content-Length", str(len(data))); h.end_headers(); h.wfile.write(data)
+
+
+def _api(h, name: str, body: dict | None):
+  """Live platform calls; errors come back as JSON with a message the page can show."""
+  from urllib.parse import parse_qs, urlparse
+  q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
+  try:
+    import api
+  except Exception as e:
+    return _json(h, 503, {"error": f"live data needs the ARP virtualenv (.venv/bin/python web/serve.py): {e}"})
+  try:
+    if name == "api/projects": return _json(h, 200, api.projects())
+    if name == "api/project": return _json(h, 200, api.project(q["name"]))
+    if name == "api/logs": return _json(h, 200, api.logs(q["run"]))
+    if body is not None and name == "api/stop": return _json(h, 200, api.stop(body["run"]))
+    if body is not None and name == "api/approve": return _json(h, 200, api.approve(body["id"], bool(body["approve"])))
+    if body is not None and name == "api/ask": return _json(h, 200, api.ask(body["project"], body["message"]))
+  except Exception as e:
+    return _json(h, 400, {"error": str(e)[:300]})
+  return _json(h, 404, {"error": "unknown endpoint"})
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
+  def do_POST(self):
+    name = self.path.split("?")[0].lstrip("/")
+    if self.headers.get("Origin", "").split("//")[-1] not in ("", self.headers.get("Host", "")):
+      return _json(self, 403, {"error": "cross-site request refused"})
+    n = int(self.headers.get("Content-Length") or 0)
+    try:
+      body = json.loads(self.rfile.read(n) or b"{}")
+    except ValueError:
+      return _json(self, 400, {"error": "body must be JSON"})
+    return _api(self, name, body)
+
   def do_GET(self):
     name = self.path.split("?")[0].lstrip("/") or ""
+    if name in ("api/projects", "api/project", "api/logs"):
+      return _api(self, name, None)
     if name in ("api/feed", "feed_snapshot.json"):
       import feed
       data = json.dumps(feed.feed(force="force=1" in self.path) if name == "api/feed" else json.loads((WEB / name).read_text())).encode()

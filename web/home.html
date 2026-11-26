@@ -180,6 +180,7 @@ select { font: inherit; height: 40px; border-radius: 6px; border: 1px solid var(
             <div><strong>$383</strong><span>this month</span></div>
           </div>
         </a>
+        <div id="liveProjects" style="display:contents"></div>
         <button class="proj new" type="button" id="newProj"><strong>New project</strong><span>Bring a training command and a test.</span></button>
       </div>
     </section>
@@ -297,4 +298,12 @@ async function load(force) {
 $id('refresh').addEventListener('click', () => load(true));
 document.addEventListener('keydown', (e) => { if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) { e.preventDefault(); $id('idea').focus(); } });
 renderTabs(); load(false);
+// Live projects from the platform (local server with the ARP virtualenv); the demo project above stays as an example.
+if (LOCAL) fetch('/api/projects').then((r) => (r.ok ? r.json() : [])).then((ps) => {
+  for (const p of ps.slice(0, 3)) {
+    const a = el('a', 'proj'); a.href = '/p?name=' + encodeURIComponent(p.name);
+    const top = el('div'); top.append(el('h3', '', p.name), el('p', 'sub', `Live project, ${p.runs} command run${p.runs === 1 ? '' : 's'}`));
+    a.appendChild(top); $id('liveProjects').appendChild(a);
+  }
+}).catch(() => {});
 </script>
