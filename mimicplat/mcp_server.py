@@ -85,6 +85,41 @@ def run_command(command: str, cap_usd: float, reason: str, keep_if: str, project
 
 
 @mcp.tool()
+def list_evals(project: str = "") -> dict:
+  """The project's registered evals (the fixed tests that decide what is kept), pending changes, and all scores so far."""
+  import os
+  from mimicplat import evals
+  project = project or os.environ.get("ARP_PROJECT", "")
+  return dict(evals=evals.registry(project), pending=evals.pending(project), results=evals.results(project))
+
+
+@mcp.tool()
+def run_eval(name: str, target_run: str, project: str = "") -> dict:
+  """Score a finished run with a registered eval. The eval runs its own frozen code against the run's outputs."""
+  import os
+  from mimicplat import evals
+  try:
+    return evals.run(project or os.environ.get("ARP_PROJECT", ""), name, target_run)
+  except (KeyError, ValueError) as e:
+    return dict(error=str(e))
+
+
+@mcp.tool()
+def propose_eval(name: str, command: str, metric: str, higher_is_better: bool, reason: str, cap_usd: float = 0.05,
+                 project: str = "", repo: str = "", image: str = "base", gpu: str = "") -> dict:
+  """Propose a new eval or a new version of one. The code in the repository is frozen now; a person must approve the
+  change before it counts. The eval reads the target run's outputs from ARP_TARGET_OUT and reports `metric` with arp.log."""
+  import os
+  from mimicplat import evals
+  try:
+    ch = evals.propose(project or os.environ.get("ARP_PROJECT", ""), name, command, metric, higher_is_better,
+                       repo or os.environ.get("ARP_REPO", "."), cap_usd=cap_usd, image=image, gpu=gpu, reason=reason)
+    return dict(change_id=ch["id"], state=ch["state"], version=ch["definition"]["version"])
+  except ValueError as e:
+    return dict(error=str(e))
+
+
+@mcp.tool()
 def logs(run_id: str, lines: int = 80) -> str:
   """Last lines of a command run's output (stdout and stderr)."""
   from mimicplat import commands

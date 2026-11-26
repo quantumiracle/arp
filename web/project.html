@@ -122,7 +122,7 @@ pre.notes { white-space: pre-wrap; font-family: var(--font); font-size: 14px; }
     <main class="pane mid">
       <div class="tabs" role="tablist" id="tabs"></div>
       <div id="banner"></div>
-      <div class="view" id="view"></div>
+      <div class="view" id="view"><div class="empty">Loading the project from the platform. The first load takes a few seconds.</div></div>
     </main>
     <section class="pane right" aria-label="Agent">
       <div class="agent-head"><div style="display:flex;flex-direction:column;line-height:1.2"><strong>Agent</strong><span class="note" id="agentNote">Workspace on Modal</span></div></div>
@@ -178,11 +178,12 @@ async function load() {
   } catch (e) { setLive(false, 'Offline'); banner(e.message); }
 }
 
-const TABS = [['board', 'Board'], ['runs', 'Runs'], ['changes', 'Changes'], ['notes', 'Notes']];
+const TABS = [['board', 'Board'], ['evals', 'Evals'], ['runs', 'Runs'], ['changes', 'Changes'], ['notes', 'Notes']];
 function renderTabs() {
   const t = $('tabs'); t.textContent = '';
   for (const [k, l] of TABS) { const b = el('button', '', l); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k));
-    if (k === 'board' && data?.pending?.length) b.textContent = `${l} (${data.pending.length})`;
+    const waiting = (data?.pending?.length || 0) + (data?.eval_pending?.length || 0);
+    if (k === 'board' && waiting) b.textContent = `${l} (${waiting})`;
     b.addEventListener('click', () => { tab = k; render(); }); t.appendChild(b); }
 }
 function render() {
@@ -192,7 +193,7 @@ function render() {
   $('budget').append('Approved today ', el('strong', '', usd(c.today)), ` of ${usd(p.daily_usd)}, auto-approve up to ${usd(p.auto_usd)}`);
   renderTabs();
   const v = $('view'); v.textContent = '';
-  ({ board: renderBoard, runs: renderRuns, changes: renderChanges, notes: renderNotes })[tab](v);
+  ({ board: renderBoard, evals: renderEvals, runs: renderRuns, changes: renderChanges, notes: renderNotes })[tab](v);
   renderAgent();
 }
 
@@ -215,6 +216,51 @@ function approvalCard(a) {
   act.append(ok, no); c.append(act, err);
   return c;
 }
+function evalChangeCard(c) {
+  const card = el('article', 'card ask');
+  const head = el('div', 'actions'); head.append(el('span', 'pill pending', c.replaces ? `Eval change, replaces v${c.replaces}` : 'New eval'), el('span', 'note', `proposed by ${c.by}, ${ago(c.created)}`)); card.appendChild(head);
+  card.appendChild(el('h3', '', c.name));
+  const kv = el('dl', 'kv'); for (const [k, val] of [['Command', c.command], ['Reports', `${c.metric}, ${c.higher_is_better ? 'higher' : 'lower'} is better`], ['Why', c.reason || 'not given']]) kv.append(el('dt', '', k), el('dd', '', val)); card.appendChild(kv);
+  card.appendChild(el('p', 'note', 'Evals decide which results are kept. Approving freezes this code as the new version; scores from older versions stay labelled.'));
+  const act = el('div', 'actions'); const err = el('p', 'err'); err.setAttribute('role', 'alert');
+  for (const [label, yes, cls] of [['Approve eval change', true, 'btn primary'], ['Reject', false, 'btn']]) {
+    const b = el('button', cls, label); b.type = 'button';
+    b.addEventListener('click', async () => { b.disabled = true; try { await api('/api/eval-decide', { id: c.id, approve: yes }); await load(); } catch (e) { err.textContent = e.message; b.disabled = false; } });
+    act.appendChild(b);
+  }
+  card.append(act, err); return card;
+}
+function renderEvals(v) {
+  const names = Object.keys(data.evals).sort();
+  const b1 = el('section', 'block'); b1.appendChild(el('h2', '', 'Registered evals'));
+  if (!names.length) { b1.appendChild(el('div', 'empty', 'No evals yet. Register one with `mimicplat.cli evals add`, or ask the agent to propose one.')); v.appendChild(b1); return; }
+  const box = el('div', 'tablebox'); const t = el('table');
+  t.innerHTML = '<thead><tr><th>Eval</th><th>Version</th><th>Command</th><th>Reports</th><th>Cap</th><th>Approved by</th></tr></thead>';
+  const tb = el('tbody');
+  for (const n of names) { const e = data.evals[n]; const tr = el('tr'); tr.style.cursor = 'default'; const cmd = el('td', 'wrap'); cmd.appendChild(el('code', '', e.command));
+    tr.append(el('td', '', n), el('td', '', 'v' + e.version), cmd, el('td', '', `${e.metric} (${e.higher_is_better ? 'higher' : 'lower'} is better)`), el('td', '', usd(e.cap_usd)), el('td', '', e.approved_by || '')); tb.appendChild(tr); }
+  t.appendChild(tb); box.appendChild(t); b1.appendChild(box); v.appendChild(b1);
+  const b2 = el('section', 'block'); const h2 = el('header'); h2.append(el('h2', '', 'Scores'), el('span', 'note', 'Latest eval run per result; the best score per eval is green')); b2.appendChild(h2);
+  const res = data.eval_results, targets = Object.keys(res.table);
+  const box2 = el('div', 'tablebox'); const t2 = el('table'); const th = el('tr'); th.appendChild(el('th', '', 'Result (run)'));
+  names.forEach((n) => th.appendChild(el('th', '', n))); th.appendChild(el('th', '', 'Score another run')); const thead = el('thead'); thead.appendChild(th); t2.appendChild(thead);
+  const tb2 = el('tbody');
+  for (const tg of targets) {
+    const tr = el('tr'); tr.style.cursor = 'default'; tr.appendChild(el('td', 'mono', tg.replace(name + '-', '')));
+    for (const n of names) { const c = res.table[tg][n]; const td = el('td', c && res.best[n] === tg ? 'best' : '');
+      td.textContent = !c ? '—' : c.score != null ? `${c.score}${c.version !== data.evals[n].version ? ` (v${c.version})` : ''}` : c.state; if (c && res.best[n] === tg) td.style.cssText = 'color:var(--pass);font-weight:700'; tr.appendChild(td); }
+    tr.appendChild(el('td', '', '')); tb2.appendChild(tr);
+  }
+  const done = data.runs.filter((r) => r.state === 'done' && !r.eval && !res.table[r.run_id]);
+  if (done.length) {
+    const tr = el('tr'); tr.style.cursor = 'default'; const sel = el('select'); sel.style.cssText = 'font:inherit;height:32px'; done.forEach((r) => { const o = el('option', '', r.run_id.replace(name + '-', '') + '  ' + r.command); o.value = r.run_id; sel.appendChild(o); });
+    const td0 = el('td'); td0.appendChild(sel); tr.appendChild(td0); names.forEach(() => tr.appendChild(el('td', '', '')));
+    const tdb = el('td'); const btn = el('button', 'btn', 'Score with ' + names[0]); btn.type = 'button';
+    btn.addEventListener('click', async () => { btn.disabled = true; btn.textContent = 'Starting…'; try { const o = await api('/api/eval-run', { project: name, name: names[0], target: sel.value }); btn.textContent = o.launched ? 'Started' : 'Waiting for approval'; setTimeout(load, 4000); } catch (e) { btn.textContent = e.message; } });
+    tdb.appendChild(btn); tr.appendChild(tdb); tb2.appendChild(tr);
+  }
+  t2.appendChild(tb2); box2.appendChild(t2); b2.appendChild(targets.length || done.length ? box2 : el('div', 'empty', 'No scores yet.')); v.appendChild(b2);
+}
 function runCard(r) {
   const c = el('article', 'card');
   const head = el('div', 'actions'); head.append(el('span', 'pill ' + r.state, r.state), el('span', 'note', `${r.gpu}, started ${ago(r.created)}`)); c.appendChild(head);
@@ -236,8 +282,8 @@ function stopButton(r) {
 }
 function renderBoard(v) {
   const b1 = el('section', 'block'); const h1 = el('header'); h1.appendChild(el('h2', '', 'Needs you')); b1.appendChild(h1);
-  if (data.pending.length) { const g = el('div', 'cards'); data.pending.forEach((a) => g.appendChild(approvalCard(a))); b1.appendChild(g); }
-  else b1.appendChild(el('div', 'empty', 'Nothing to approve. Runs above the auto-approve limit appear here.'));
+  if (data.pending.length || data.eval_pending.length) { const g = el('div', 'cards'); data.pending.forEach((a) => g.appendChild(approvalCard(a))); data.eval_pending.forEach((c) => g.appendChild(evalChangeCard(c))); b1.appendChild(g); }
+  else b1.appendChild(el('div', 'empty', 'Nothing to approve. Runs above the auto-approve limit and proposed eval changes appear here.'));
   v.appendChild(b1);
   const running = data.runs.filter((r) => r.state === 'running' || r.state === 'queued');
   const b2 = el('section', 'block'); const h2 = el('header'); h2.appendChild(el('h2', '', 'Running')); b2.appendChild(h2);
@@ -253,7 +299,7 @@ function runsTable(rows) {
   const body = el('tbody');
   for (const r of rows) {
     const tr = el('tr'); tr.addEventListener('click', () => { tab = 'runs'; openRun = r.run_id; render(); });
-    const cmd = el('td', 'wrap'); cmd.appendChild(el('code', '', r.command));
+    const cmd = el('td', 'wrap'); cmd.appendChild(el('code', '', r.command)); if (r.eval) cmd.append(' ', el('span', 'pill', `eval ${r.eval.name} on ${r.eval.target_run.replace(name + '-', '')}`));
     const st = el('td'); st.appendChild(el('span', 'pill ' + r.state, r.state));
     tr.append(el('td', 'mono', r.run_id.replace(name + '-', '')), cmd, st, el('td', '', `${usd(r.cost_usd)} / ${usd(r.cap_usd)}`), el('td', '', String(r.step)),
       el('td', 'mono', (r.commit || '—') + (r.dirty ? ' +changes' : '')), el('td', 'wrap', r.reason_end || (r.state === 'done' ? 'finished' : '')));

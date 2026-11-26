@@ -53,6 +53,22 @@ after 15 minutes without output, on non-finite metrics, or when a `--rule` on a 
 metrics with `import arp; arp.log(step, loss=...)` and keep files in `arp.out_dir()`. Images: `base` (Python 3.12 +
 numpy) and `supermimic`.
 
+## Evals
+
+Each project registers fixed tests that decide what is kept:
+
+```bash
+python -m mimicplat.cli evals add --project my-project --name lafan1 --metric tracked --cmd "python eval_lafan1.py" --cap 0.5
+python -m mimicplat.cli evals run --project my-project --name lafan1 --target my-project-1126-145923
+python -m mimicplat.cli evals list --project my-project          # definitions, pending changes, scores, best per eval
+```
+
+The eval's code is frozen when the change is proposed, and every eval run executes that frozen copy against the
+target run's outputs (`ARP_TARGET_OUT`), so later edits to the repository cannot change how results are judged. A
+person's change applies at once; the agent can only propose (`propose_eval`), and its proposal waits for approval on
+the project page or `evals approve`. Older versions stay in the definition's history, and scores are labelled with
+the version that produced them.
+
 ## Project agent
 
 `mimicplat/agent_app.py` (Modal app `mimicplat-agent`) runs Claude through the Claude Agent SDK in a per-project

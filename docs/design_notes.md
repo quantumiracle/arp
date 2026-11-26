@@ -76,10 +76,15 @@ diagnose, report), with guardrails only where money is spent and results are jud
    Sandbox later.
 4. Done: the live project page (`web/project.html`, `/p?name=`) over `web/api.py`: approvals with approve and
    reject, running runs with spend and stop, all runs with lineage and logs, workspace diff and commits, notes, and
-   the agent transcript with a message box. Not done: the eval registry.
+   the agent transcript with a message box.
+5. Done: the eval registry (`mimicplat/evals.py`). Named evals per project with a metric and direction; code frozen
+   per proposal; eval runs execute the frozen copy against a target run's outputs; agent proposals wait for a
+   person; versions kept with history; scores and the best result per eval on the project page (Evals tab) and in
+   `evals list`. Tested on CPU: registration, scoring a finished run (1.0, best) and a diverged run (0.0), agent
+   proposal pending and its self-approval refused, rejection from the web page, scoring from the web page.
 
-Open: the eval registry (fixed tests per project, changes need approval); an authenticated platform API so the
-agent container needs no Modal credentials; an interactive terminal into the workspace; pruning `supermimic-vol`.
+Open: an authenticated platform API so the agent container needs no Modal credentials; an interactive terminal into
+the workspace; pruning `supermimic-vol`; a real agent turn once the owner adds the Anthropic key.
 
 Found while testing: the volume `supermimic-vol` is at 90% of its inode limit (450k of 500k files); new files
 will fail at the limit. Platform runs should write few, larger files, and old run folders need pruning or a new

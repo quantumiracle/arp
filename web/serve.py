@@ -86,6 +86,8 @@ def _api(h, name: str, body: dict | None):
     if body is not None and name == "api/stop": return _json(h, 200, api.stop(body["run"]))
     if body is not None and name == "api/approve": return _json(h, 200, api.approve(body["id"], bool(body["approve"])))
     if body is not None and name == "api/ask": return _json(h, 200, api.ask(body["project"], body["message"]))
+    if body is not None and name == "api/eval-decide": return _json(h, 200, api.eval_decide(body["id"], bool(body["approve"])))
+    if body is not None and name == "api/eval-run": return _json(h, 200, api.eval_run(body["project"], body["name"], body["target"]))
   except Exception as e:
     return _json(h, 400, {"error": str(e)[:300]})
   return _json(h, 404, {"error": "unknown endpoint"})

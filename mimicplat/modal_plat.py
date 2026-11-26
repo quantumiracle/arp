@@ -207,7 +207,7 @@ def _rule_hit(rule: dict, row: dict) -> str:
 
 
 def _supervise_cmd(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float, rules: list,
-                   tick: float, wake_agent: bool = False) -> dict:
+                   tick: float, wake_agent: bool = False, snapshot_path: str | None = None, extra_env: dict | None = None) -> dict:
   import json
   import os
   import signal
@@ -223,12 +223,13 @@ def _supervise_cmd(run_id: str, project: str, command: str, cap_usd: float, rate
   code = f"/tmp/code/{run_id}"
   os.makedirs(f"{run_dir}/out", exist_ok=True)
   os.makedirs(code, exist_ok=True)
-  with tarfile.open(f"{ROOT}/projects/{project}/snapshots/{run_id}.tar.gz") as tar:
+  with tarfile.open(f"{ROOT}/{snapshot_path or f'projects/{project}/snapshots/{run_id}.tar.gz'}") as tar:
     tar.extractall(code, filter="data")
   stdout_path, metrics_path = f"{run_dir}/stdout.log", f"{run_dir}/metrics.jsonl"
   env = dict(os.environ, ARP_RUN_ID=run_id, ARP_PROJECT=project, ARP_METRICS=metrics_path, ARP_OUT=f"{run_dir}/out",
              ARP_DATA=f"{ROOT}/data", PYTHONUNBUFFERED="1",
-             PYTHONPATH=":".join(p for p in (code, "/root", os.environ.get("PYTHONPATH", "")) if p))  # /root holds arp
+             PYTHONPATH=":".join(p for p in (code, "/root", os.environ.get("PYTHONPATH", "")) if p),  # /root holds arp
+             **{k: str(v) for k, v in (extra_env or {}).items() if k.startswith("ARP_")})
   status = dict(run_id=run_id, kind="command", project=project, command=command, state="running", started=t0,
                 rate_usd_h=rate, budget_usd=cap_usd)
   status_file = f"{P}/status/{run_id}.json"
@@ -314,11 +315,13 @@ CMD_KW = dict(volumes={ROOT: vol}, timeout=24 * 3600, cpu=2.0, memory=8192)
 
 @app.function(image=IMAGES["base"], **CMD_KW)
 def run_cmd_base(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float = 15.0,
-                 rules: list | None = None, tick: float = 15.0, wake_agent: bool = False):
-  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick, wake_agent)
+                 rules: list | None = None, tick: float = 15.0, wake_agent: bool = False, snapshot_path: str | None = None,
+                 extra_env: dict | None = None):
+  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick, wake_agent, snapshot_path, extra_env)
 
 
 @app.function(image=IMAGES["supermimic"], **CMD_KW)
 def run_cmd_supermimic(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float = 15.0,
-                       rules: list | None = None, tick: float = 15.0, wake_agent: bool = False):
-  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick, wake_agent)
+                       rules: list | None = None, tick: float = 15.0, wake_agent: bool = False, snapshot_path: str | None = None,
+                       extra_env: dict | None = None):
+  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick, wake_agent, snapshot_path, extra_env)

@@ -13,6 +13,7 @@
   python -m mimicplat.cli logs      RUN
   python -m mimicplat.cli workspace init|show --project P [--repo .]   # the agent's copy of the repository
   python -m mimicplat.cli ask       --project P "message"               # one agent turn (mimicplat/agent_app.py)
+  python -m mimicplat.cli evals list|add|approve|reject|run --project P ... # fixed tests (mimicplat/evals.py)
   python -m mimicplat.cli dashboard --out docs/dashboard_snapshot.html
 """
 
@@ -275,6 +276,32 @@ def cmd_ask(a):
   print(out.get("error") or out.get("reply"), f"\n(agent cost ${out.get('agent_cost_usd')})" if out.get("agent_cost_usd") is not None else "")
 
 
+def cmd_evals(a):
+  from mimicplat import evals
+  if a.action == "list":
+    for name, ev in sorted(evals.registry(a.project).items()):
+      print(f"{name} v{ev['version']}: `{ev['command']}` reports {ev['metric']} ({'higher' if ev['higher_is_better'] else 'lower'} is better), "
+            f"cap ${ev['cap_usd']}, approved by {ev['approved_by']}")
+    for ch in evals.pending(a.project):
+      d = ch["definition"]
+      print(f"pending {ch['id']}: {d['name']} v{d['version']} `{d['command']}` reports {d['metric']}, proposed by {ch['by']}: {ch['reason']}")
+    res = evals.results(a.project)
+    for t, cells in res["table"].items():
+      print(f"  {t}: " + ", ".join(f"{n} {c['score'] if c['score'] is not None else c['state']}" + (" (best)" if res["best"].get(n) == t else "")
+                                    for n, c in cells.items()))
+  elif a.action == "add":
+    if not a.cmd:
+      sys.exit("give the eval command with --cmd")
+    ch = evals.propose(a.project, a.name, a.cmd,
+                       a.metric, not a.lower_is_better, a.repo, cap_usd=a.cap, image=a.image, gpu=a.gpu, reason=a.reason)
+    print(f"{ch['name']} v{ch['definition']['version']} {ch['state']}")
+  elif a.action in ("approve", "reject"):
+    print(evals.decide(a.name, a.action == "approve")["state"])
+  elif a.action == "run":
+    out = evals.run(a.project, a.name, a.target)
+    print(f"{out['run_id']}: {'launched' if out.get('launched') else 'waiting for approval ' + out['approval_id']}")
+
+
 def cmd_dashboard(a):
   from mimicplat.dashboard import build
   with concurrent.futures.ThreadPoolExecutor(3) as ex:
@@ -313,6 +340,11 @@ def main():
   s.add_argument("--repo", default="."); s.set_defaults(f=cmd_workspace)
   s = sub.add_parser("ask"); s.add_argument("--project", required=True); s.add_argument("--budget", type=float, default=2.0)
   s.add_argument("--background", action="store_true"); s.add_argument("message", nargs="+"); s.set_defaults(f=cmd_ask)
+  s = sub.add_parser("evals"); s.add_argument("action", choices=["list", "add", "approve", "reject", "run"])
+  s.add_argument("--project", required=True); s.add_argument("--name", default=""); s.add_argument("--metric", default="score")
+  s.add_argument("--lower-is-better", action="store_true"); s.add_argument("--repo", default="."); s.add_argument("--cap", type=float, default=0.05)
+  s.add_argument("--image", default="base"); s.add_argument("--gpu", default=""); s.add_argument("--target", default="")
+  s.add_argument("--reason", default=""); s.add_argument("--cmd", default="", help="the eval command, for add"); s.set_defaults(f=cmd_evals)
   s = sub.add_parser("dashboard"); s.add_argument("--out", default="docs/dashboard_snapshot.html"); s.set_defaults(f=cmd_dashboard)
   a = ap.parse_args()
   a.f(a)

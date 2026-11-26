@@ -6,6 +6,8 @@ GET  /api/logs?run=ID              last lines of a run's output
 POST /api/stop      {"run": ID}
 POST /api/approve   {"id": ID, "approve": true|false}    the person's decision; approved command runs launch at once
 POST /api/ask       {"project": P, "message": text}      starts one agent turn in the background
+POST /api/eval-decide {"id": ID, "approve": true|false}  the person's decision on a proposed eval change
+POST /api/eval-run  {"project": P, "name": N, "target": RUN}
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ import time
 
 import modal
 
-from mimicplat import approvals, commands
+from mimicplat import approvals, commands, evals
 from mimicplat.cli import P, _list, _read_many
 
 _cache: dict = {}
@@ -49,7 +51,7 @@ def project(name: str) -> dict:
                      commit=(r.get("snapshot") or {}).get("commit", "")[:10], dirty=(r.get("snapshot") or {}).get("dirty"),
                      approved_by=r.get("approved_by"), created=r.get("created"), state=s.get("state", "queued"),
                      reason_end=s.get("reason", ""), cost_usd=s.get("cost_usd", 0), step=s.get("step", 0), metrics=s.get("metrics") or {},
-                     outputs=s.get("outputs") or [], updated=s.get("updated")))
+                     outputs=s.get("outputs") or [], updated=s.get("updated"), eval=r.get("eval")))
   pend = [dict(id=a["id"], kind=a.get("kind"), cap_usd=a["cap_usd"], reason=a["reason"], keep_if=a["keep_if"],
                command=a["payload"].get("command") if a.get("kind") == "command" else a["payload"].get("name"),
                gpu=a["payload"].get("gpu") or "CPU", policy=a.get("policy_note"), created=a["created"])
@@ -58,8 +60,11 @@ def project(name: str) -> dict:
     ws = modal.Function.from_name("mimicplat-agent", "workspace_info").remote(name)
   except Exception as e:
     ws = {"exists": False, "error": str(e)[:200]}
+  ev_pend = [dict(id=c["id"], name=c["name"], by=c["by"], reason=c["reason"], replaces=c.get("replaces"), created=c["created"],
+                 command=c["definition"]["command"], metric=c["definition"]["metric"], higher_is_better=c["definition"]["higher_is_better"])
+             for c in evals.pending(name)]
   return dict(name=name, runs=runs, pending=pend, policy=approvals.policy(name), committed=approvals.committed(name),
-              workspace=ws, fetched_at=time.time())
+              workspace=ws, evals=evals.registry(name), eval_pending=ev_pend, eval_results=evals.results(name), fetched_at=time.time())
 
 
 def logs(run: str) -> dict:
@@ -79,6 +84,15 @@ def approve(aid: str, ok: bool) -> dict:
     out.update(commands.launch(aid))
   _cache.clear()
   return out
+
+
+def eval_decide(cid: str, ok: bool) -> dict:
+  return {"id": cid, "state": evals.decide(cid, ok, by="web")["state"]}
+
+
+def eval_run(name: str, ev: str, target: str) -> dict:
+  _cache.clear()
+  return evals.run(name, ev, target)
 
 
 def ask(name: str, message: str) -> dict:
