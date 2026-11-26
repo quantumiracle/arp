@@ -8,23 +8,23 @@
 :root {
   --paper: #eef1f4; --panel: #ffffff; --ink: #121a24; --muted: #566273; --rule: #d5dbe2; --soft: #e6eaef;
   --accent: #2447c9; --accent-ink: #ffffff; --accent-wash: #e3e9fb; --pass: #17804f; --pass-wash: #e2f3ea;
-  --stop: #b42318; --stop-wash: #fbe7e4; --wait: #9a5b00; --wait-wash: #fbefd9; --term: #0f1620; --term-ink: #cfd8e3;
+  --stop: #b42318; --stop-wash: #fbe7e4; --wait: #9a5b00; --wait-wash: #fbefd9; --term: #0f1620; --term-ink: #cfd8e3; --term-dim: #7d8b9c; --term-ok: #7fd1a4; --term-warn: #f0c46c;
   --font: "Schibsted Grotesk", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633;
   --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --pass-wash: #163126;
-  --stop: #f2877b; --stop-wash: #3a1d1b; --wait: #f0b45c; --wait-wash: #3a2c14; --term: #0a0f15; --term-ink: #cfd8e3; color-scheme: dark } }
+  --stop: #f2877b; --stop-wash: #3a1d1b; --wait: #f0b45c; --wait-wash: #3a2c14; --term: #0a0f15; --term-ink: #cfd8e3; --term-dim: #7d8b9c; --term-ok: #7fd1a4; --term-warn: #f0c46c; color-scheme: dark } }
 :root[data-theme="dark"] {
   --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633;
   --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --pass-wash: #163126;
-  --stop: #f2877b; --stop-wash: #3a1d1b; --wait: #f0b45c; --wait-wash: #3a2c14; --term: #0a0f15; --term-ink: #cfd8e3; color-scheme: dark }
+  --stop: #f2877b; --stop-wash: #3a1d1b; --wait: #f0b45c; --wait-wash: #3a2c14; --term: #0a0f15; --term-ink: #cfd8e3; --term-dim: #7d8b9c; --term-ok: #7fd1a4; --term-warn: #f0c46c; color-scheme: dark }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; }
 h1, h2, h3 { margin: 0; text-wrap: balance; }
-p { margin: 0; }
+p { margin: 0; text-wrap: pretty; }
 button { font: inherit; color: inherit; }
 :where(button, input, textarea, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -97,7 +97,30 @@ button { font: inherit; color: inherit; }
 .btn { height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); font-weight: 700; cursor: pointer; white-space: nowrap; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
-.btn:active { transform: translateY(1px); }
+.btn { transition: background-color .1s, border-color .1s; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .6; cursor: default; }
+.btn.danger { color: var(--stop); }
+.node, .projects button, .chips button, tbody td { transition: background-color .1s; }
+.confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border-radius: 6px; background: var(--wait-wash); font-size: 13px; }
+.confirm strong { color: var(--wait); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 20; display: flex; gap: 12px; align-items: center;
+  background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: 8px; font-size: 13px; max-width: calc(100% - 32px); animation: toast .2s ease-out; }
+.toast button { background: transparent; border: 0; color: var(--paper); font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
+@keyframes toast { from { opacity: 0; transform: translate(-50%, 8px); } }
+.thinking { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); font-size: 13px; }
+.thinking i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+.thinking i:nth-child(2) { animation-delay: .2s; } .thinking i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+.kbd { font-family: var(--mono); font-size: 11px; padding: 0 5px; border: 1px solid var(--rule); border-radius: 4px; color: var(--muted); }
+.chart-wrap { position: relative; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; font-size: 12px; white-space: nowrap; box-shadow: 0 4px 12px rgba(18,26,36,.12); }
+.tip strong { display: block; font-size: 14px; }
+.chart .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.chart .legend span { display: inline-flex; gap: 6px; align-items: center; }
+.chart .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .who { font-size: 12px; color: var(--muted); }
 .pill { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
 .pill.run { background: var(--accent-wash); color: var(--accent); }
@@ -155,7 +178,7 @@ tbody tr:hover td { background: var(--soft); }
 .compose-row { display: flex; gap: 8px; }
 .compose-row textarea { flex: 1; min-width: 0; resize: none; height: 40px; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; }
 .term { background: var(--term); color: var(--term-ink); font-family: var(--mono); font-size: 12px; line-height: 1.6; padding: 12px 14px; overflow: auto; white-space: pre; min-height: 0; }
-.term .c { color: #7d8b9c; } .term .g { color: #7fd1a4; } .term .y { color: #f0c46c; }
+.term .c { color: var(--term-dim); } .term .g { color: var(--term-ok); } .term .y { color: var(--term-warn); }
 .typing { color: var(--muted); font-size: 13px; }
 
 @media (max-width: 1100px) { .panes { grid-template-columns: 220px minmax(0, 1fr) 340px; } }
@@ -172,7 +195,7 @@ tbody tr:hover td { background: var(--soft); }
   .stats div:nth-child(3) { border-left: 0; } .stats div:nth-child(n+3) { border-top: 1px solid var(--rule); }
   .top .note { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .btn:active:not(:disabled) { transform: none; } .thinking i, .toast { animation: none; } .thinking i { opacity: .6; } }
 </style>
 
 <div class="app">
@@ -223,7 +246,7 @@ tbody tr:hover td { background: var(--soft); }
         <div class="chips" id="chips"></div>
         <form class="compose-row" id="form">
           <label for="ask" class="note" style="position:absolute;left:-9999px">Message the agent</label>
-          <textarea id="ask" placeholder="Ask about a run, or ask for the next experiment"></textarea>
+          <textarea id="ask" placeholder="Ask about a run, or for the next experiment (press / to focus)"></textarea>
           <button class="btn primary" type="submit">Send</button>
         </form>
       </div>
@@ -307,19 +330,42 @@ function proposalCard(p) {
   c.appendChild(kv);
   const pr = el('div', 'price'); pr.append(el('strong', '', `${usd(p.lo)} to ${usd(p.hi)}`), el('span', '', `stops at ${usd(p.cap)}`)); c.appendChild(pr);
   const a = el('div', 'actions');
-  const ok = el('button', 'btn primary', `Approve up to ${usd(p.cap)}`); ok.type = 'button'; ok.addEventListener('click', () => decide(p.id, true));
+  const ok = el('button', 'btn primary', `Approve up to ${usd(p.cap)}`); ok.type = 'button';
+  ok.addEventListener('click', () => (p.cap >= 50 ? askConfirm(c, a, p) : submitting(ok, p)));
   const no = el('button', 'btn', 'Reject'); no.type = 'button'; no.addEventListener('click', () => decide(p.id, false));
   const ask = el('button', 'btn ghost', 'Ask about it'); ask.type = 'button'; ask.addEventListener('click', () => { showPane('right'); $('ask').value = `Before I approve "${p.title}": what is the risk, and is there a cheaper first step?`; $('ask').focus(); });
   a.append(ok, no, ask); c.appendChild(a);
   return c;
+}
+// Large approvals take a second, explicit step; every approval shows a submitting state before the card moves.
+function askConfirm(card, actions, p) {
+  const box = el('div', 'confirm'); box.append(el('span', '', 'Spend up to '), el('strong', '', usd(p.cap)), el('span', '', ' on this run?'));
+  const yes = el('button', 'btn primary', `Confirm ${usd(p.cap)}`); yes.type = 'button';
+  const no = el('button', 'btn', 'Cancel'); no.type = 'button';
+  yes.addEventListener('click', () => submitting(yes, p, no));
+  no.addEventListener('click', () => { box.replaceWith(actions); actions.querySelector('.btn.primary').focus(); });
+  box.append(yes, no); actions.replaceWith(box); yes.focus();
+}
+function submitting(btn, p, other) {
+  btn.disabled = true; btn.textContent = 'Submitting…'; if (other) other.disabled = true;
+  setTimeout(() => decide(p.id, true), 700);
+}
+function toast(text, undo) {
+  document.querySelector('.toast')?.remove();
+  const t = el('div', 'toast'); t.setAttribute('role', 'status'); t.appendChild(el('span', '', text));
+  if (undo) { const u = el('button', '', 'Undo'); u.type = 'button'; u.addEventListener('click', () => { t.remove(); undo(); }); t.appendChild(u); }
+  document.body.appendChild(t); setTimeout(() => t.remove(), 6000);
 }
 function runningCard(r) {
   const c = el('article', 'card');
   const head = el('div', 'actions'); head.append(el('span', 'pill run', 'Running'), el('span', 'who', r.gpu + ', ' + r.eta)); c.append(head, el('h3', '', r.title), el('p', 'muted', r.why));
   const m = el('div', 'meter'); const row = el('div', 'row'); row.append(el('span', '', `Spent ${usd(r.spent)}`), el('span', '', `stops at ${usd(r.cap)}`));
   const tr = el('div', 'track'); const f = el('div', 'fill'); f.style.width = Math.min(100, r.spent / r.cap * 100).toFixed(1) + '%'; tr.append(f, el('div', 'cap')); m.append(row, tr); c.appendChild(m);
-  const a = el('div', 'actions'); const stop = el('button', 'btn', 'Stop run'); stop.type = 'button';
-  stop.addEventListener('click', () => { st.extra += r.spent; st.running = st.running.filter((x) => x !== r); say('agent', `Stopped "${r.title}" at ${usd(r.spent)}. Checkpoints written so far are kept.`); render(); });
+  const a = el('div', 'actions'); const stop = el('button', 'btn danger', 'Stop run'); stop.type = 'button';
+  stop.addEventListener('click', () => {
+    if (stop.dataset.armed) { st.extra += r.spent; st.running = st.running.filter((x) => x !== r); say('agent', `Stopped "${r.title}" at ${usd(r.spent)}. Checkpoints written so far are kept.`); toast(`Stopped "${r.title}"`); render(); return; }
+    stop.dataset.armed = '1'; stop.textContent = 'Click again to stop'; setTimeout(() => { if (stop.isConnected) { delete stop.dataset.armed; stop.textContent = 'Stop run'; } }, 4000);
+  });
   a.appendChild(stop); c.appendChild(a);
   return c;
 }
@@ -356,18 +402,71 @@ function renderBoard() {
 }
 
 // ---------- run detail ----------
-function chart(key) {
-  const c = CURVES[key]; const W = 640, H = 200, L = 40, R = 10, T = 12, B = 26;
-  const xs = c.it, ys = c.ret; const x0 = xs[0], x1 = xs[xs.length - 1];
+// Training return chart: one series, so no legend box; event markers carry status color plus a text label.
+const EVENTS = {
+  full1: [{ it: 1950, label: 'Imagined reward blew up' }, { it: 2200 }, { it: 2800 }],
+  small2: [{ it: 5050, label: 'Continued from 5,000 as a new run' }],
+  big: [{ it: 3950, label: 'Stopped: LAFAN1 fell to 20/40' }],
+};
+const CW = 640, CH = 220, CL = 46, CR = 12, CT = 22, CB = 34;
+function scales(c) {
+  const xs = c.it, ys = c.ret, x0 = xs[0], x1 = xs[xs.length - 1];
   const lo = Math.floor(Math.min(...ys) * 2) / 2, hi = Math.ceil(Math.max(...ys) * 2) / 2;
-  const X = (v) => L + (v - x0) / (x1 - x0) * (W - L - R), Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+  return { X: (v) => CL + (v - x0) / (x1 - x0) * (CW - CL - CR), Y: (v) => CT + (hi - v) / (hi - lo) * (CH - CT - CB), lo, hi, x0, x1 };
+}
+function chartSvg(key) {
+  const c = CURVES[key], { X, Y, lo, hi, x0, x1 } = scales(c);
   let g = '';
-  for (let v = lo; v <= hi + 1e-9; v += 0.5) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)" stroke-width="1"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
+  for (let v = lo; v <= hi + 1e-9; v += 0.5) g += `<line x1="${CL}" x2="${CW - CR}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)" stroke-width="1" ${Math.abs(v) < 1e-9 ? '' : 'stroke-dasharray="2 3"'}/><text x="${CL - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
   const step = x1 > 6000 ? 2000 : 1000;
-  for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) g += `<text x="${X(v)}" y="${H - 8}" text-anchor="middle">${(v / 1000).toFixed(0)}k</text>`;
-  const pts = xs.map((v, i) => `${X(v).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join(' ');
-  const last = xs.length - 1;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Training return by iteration">${g}<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(xs[last])}" cy="${Y(ys[last])}" r="3.5" fill="var(--accent)"/></svg>`;
+  for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) g += `<text x="${X(v)}" y="${CH - 16}" text-anchor="middle">${(v / 1000).toFixed(0)}k</text>`;
+  g += `<text x="${(CL + CW - CR) / 2}" y="${CH - 2}" text-anchor="middle">Iteration</text>`;
+  for (const e of EVENTS[key] || []) {
+    const x = X(e.it);
+    g += `<line x1="${x}" x2="${x}" y1="${CT - 6}" y2="${CH - CB}" stroke="var(--stop)" stroke-width="1" stroke-dasharray="3 3"/>`;
+    if (e.label) g += `<text x="${Math.min(x + 4, CW - CR - 4)}" y="${CT - 10}" text-anchor="${x > CW * 0.7 ? 'end' : 'start'}" style="fill:var(--stop)">${e.label}</text>`;
+  }
+  const pts = c.it.map((v, i) => `${X(v).toFixed(1)},${Y(c.ret[i]).toFixed(1)}`).join(' ');
+  const L = c.it.length - 1;
+  g += `<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g += `<circle cx="${X(c.it[L])}" cy="${Y(c.ret[L])}" r="4" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>`;
+  g += `<text x="${X(c.it[L]) - 6}" y="${Y(c.ret[L]) - 9}" text-anchor="end" style="fill:var(--ink);font-weight:700">${c.ret[L].toFixed(2)}</text>`;
+  g += `<g class="hover" visibility="hidden"><line class="hx" y1="${CT}" y2="${CH - CB}" stroke="var(--muted)" stroke-width="1"/><circle class="hd" r="4" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/></g>`;
+  g += `<rect class="hit" x="${CL}" y="${CT}" width="${CW - CL - CR}" height="${CH - CT - CB}" fill="transparent"/>`;
+  return `<svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="Training return by iteration. Use the arrow keys to read values." tabindex="0">${g}</svg>`;
+}
+function mountChart(box, key) {
+  const c = CURVES[key], { X, Y } = scales(c);
+  const wrap = el('div', 'chart-wrap'); wrap.innerHTML = chartSvg(key); const tip = el('div', 'tip'); tip.hidden = true; wrap.appendChild(tip); box.appendChild(wrap);
+  const svg = wrap.querySelector('svg'), hov = svg.querySelector('.hover'), hx = svg.querySelector('.hx'), hd = svg.querySelector('.hd');
+  let idx = c.it.length - 1;
+  const show = (i) => {
+    idx = Math.max(0, Math.min(c.it.length - 1, i));
+    const x = X(c.it[idx]), y = Y(c.ret[idx]);
+    hov.setAttribute('visibility', 'visible'); hx.setAttribute('x1', x); hx.setAttribute('x2', x); hd.setAttribute('cx', x); hd.setAttribute('cy', y);
+    tip.textContent = ''; tip.append(el('strong', '', c.ret[idx].toFixed(3)), el('span', 'muted', `return at iteration ${c.it[idx].toLocaleString('en-US')}`));
+    const ev = (EVENTS[key] || []).find((e) => Math.abs(e.it - c.it[idx]) <= (c.it[1] - c.it[0]) / 2);
+    if (ev) tip.appendChild(el('span', '', ' ' + (ev.label || 'Imagined reward blew up again'))).style.cssText = 'display:block;color:var(--stop)';
+    tip.hidden = false;
+    const r = svg.getBoundingClientRect(), k = r.width / CW, px = x * k, py = y * k;
+    tip.style.left = Math.min(Math.max(0, px + 10), r.width - tip.offsetWidth) + 'px'; tip.style.top = Math.max(0, py - tip.offsetHeight - 10) + 'px';
+  };
+  const hide = () => { hov.setAttribute('visibility', 'hidden'); tip.hidden = true; };
+  svg.addEventListener('pointermove', (e) => {
+    const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * CW;
+    let best = 0; c.it.forEach((v, i) => { if (Math.abs(X(v) - vx) < Math.abs(X(c.it[best]) - vx)) best = i; }); show(best);
+  });
+  svg.addEventListener('pointerleave', hide);
+  svg.addEventListener('focus', () => show(idx)); svg.addEventListener('blur', hide);
+  svg.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(idx + (e.key === 'ArrowRight' ? 1 : -1)); } });
+  const leg = el('div', 'legend'); const l1 = el('span'); const i1 = el('i'); i1.style.background = 'var(--stop)'; i1.style.height = '2px'; l1.append(i1, el('span', '', 'Event that changed the run')); leg.appendChild(l1); box.appendChild(leg);
+}
+function curveTable(key) {
+  const c = CURVES[key]; const wrap = el('div', 'tablebox'); wrap.style.maxHeight = '260px'; wrap.style.overflow = 'auto';
+  const t = el('table'); t.innerHTML = '<thead><tr><th class="n">Iteration</th><th class="n">Training return</th><th>Event</th></tr></thead>'; const b = el('tbody');
+  c.it.forEach((v, i) => { const tr = el('tr'); tr.style.cursor = 'default'; const ev = (EVENTS[key] || []).find((e) => Math.abs(e.it - v) <= (c.it[1] - c.it[0]) / 2);
+    tr.append(el('td', 'n', v.toLocaleString('en-US')), el('td', 'n', c.ret[i].toFixed(3)), el('td', '', ev ? (ev.label || 'Imagined reward blew up again') : '')); b.appendChild(tr); });
+  t.appendChild(b); wrap.appendChild(t); return wrap;
 }
 function renderDetail() {
   const n = NODES.find((x) => x.id === st.node); const mid = $('mid'); mid.textContent = '';
@@ -381,15 +480,19 @@ function renderDetail() {
   mid.appendChild(stats);
   const sec = el('section', 'block'); sec.appendChild(el('h2', '', 'What happened')); sec.appendChild(el('p', 'prose', n.note)); mid.appendChild(sec);
   if (n.curve) {
-    const cs = el('section', 'block'); const h = el('header'); h.append(el('h2', '', 'Training return'), el('span', 'note', 'From the training log. Judged by the fixed tests above, not by this curve.'));
-    const box = el('div', 'chart'); box.innerHTML = chart(n.curve); cs.append(h, box); mid.appendChild(cs);
+    const cs = el('section', 'block'); const h = el('header'); h.append(el('h2', '', 'Training return'));
+    const tg = el('button', 'btn ghost', 'Show as table'); tg.type = 'button'; h.appendChild(tg);
+    const box = el('div', 'chart'); mountChart(box, n.curve);
+    const tbl = curveTable(n.curve); tbl.hidden = true;
+    tg.addEventListener('click', () => { const t = tbl.hidden; tbl.hidden = !t; box.hidden = t; tg.textContent = t ? 'Show as chart' : 'Show as table'; });
+    cs.append(h, box, tbl, el('p', 'note', 'From the training log. Runs are judged by the fixed tests above, not by this curve.')); mid.appendChild(cs);
   }
   const a = el('div', 'actions');
   const ask = el('button', 'btn', 'Ask the agent about this run'); ask.type = 'button';
   ask.addEventListener('click', () => { showPane('right'); send(`What should I learn from "${n.title}", and what would you try next from it?`); });
   a.appendChild(ask); mid.appendChild(a);
 }
-function openNode(id) { st.view = 'detail'; st.node = id; render(); if (window.matchMedia('(max-width: 900px)').matches) showPane('mid'); $('mid').scrollTop = 0; }
+function openNode(id) { const fromTree = document.activeElement?.classList.contains('node'); st.view = 'detail'; st.node = id; render(); if (fromTree) document.querySelector('.node[aria-current="true"]')?.focus(); if (window.matchMedia('(max-width: 900px)').matches) showPane('mid'); $('mid').scrollTop = 0; }
 
 // ---------- approvals ----------
 function decide(id, approve) {
@@ -398,10 +501,12 @@ function decide(id, approve) {
   if (approve) {
     st.running.push({ id: 'r-' + id, title: p.title, why: p.keep, gpu: p.gpu, spent: 0, cap: p.cap, eta: 'starting' });
     say('event', `You approved "${p.title}" up to ${usd(p.cap)}.`);
+    toast(`Submitted "${p.title}", stops at ${usd(p.cap)}`);
     say('agent', `Submitted "${p.title}". It runs on ${p.gpu} and stops at ${usd(p.cap)}. I will score it on the fixed tests when it finishes and tell you whether it meets: ${p.keep}`);
   } else {
     say('event', `You rejected "${p.title}".`);
     say('agent', `Dropped "${p.title}". Tell me what would make it worth running, or ask for a different experiment.`);
+    toast(`Rejected "${p.title}"`, () => { st.proposals.unshift(p); say('event', `You restored "${p.title}" to the board.`); render(); });
   }
   render();
 }
@@ -421,6 +526,10 @@ function say(who, text, action) {
     return b;
   }
   feed.scrollTop = feed.scrollHeight;
+}
+function thinking() {
+  const w = el('div', 'thinking'); w.setAttribute('aria-label', 'Agent is thinking'); w.append(el('i'), el('i'), el('i'), el('span', '', ' thinking'));
+  $('feed').appendChild(w); $('feed').scrollTop = $('feed').scrollHeight; return w;
 }
 function stateBrief() {
   const runs = NODES.map((n) => `${n.title} [${n.state[0]}]: ${n.cfg}; AMASS ${n.amass ?? 'n/a'}%, LAFAN1 ${n.lafan ?? 'n/a'}/40, joint error ${n.mpjpe ?? 'n/a'} mm, cost $${n.cost}. ${n.note}`).join('\n');
@@ -449,19 +558,20 @@ async function send(text) {
   text = text.trim(); if (!text) return;
   say('me', text);
   const s = SCRIPTED.find((x) => x.match.test(text));
-  if (s) { setTimeout(() => say('agent', s.run()), 350); return; }
+  if (s) { const t = thinking(); setTimeout(() => { t.remove(); say('agent', s.run()); }, 600); return; }
   if (!sampler) { say('agent', 'In this prototype I can propose the next experiment, explain a stopped run, or summarize spend. Open the page in claude.ai to ask me anything else about the project.'); return; }
-  const out = say('agent', '…');
+  const t = thinking(); let out = null;
+  const ensure = () => { if (!out) { t.remove(); out = say('agent', ''); } return out; };
   try {
     const msgs = history.slice(0, -1).slice(-10);
     const prompt = [{ role: 'user', content: `You are the research agent inside an experiment platform. You can explain results and propose experiments, but you cannot approve spending; the user approves on the board. Answer in plain sentences, under 120 words, using only the project state below. If asked something the state does not cover, say what you would need to measure.\n\n${stateBrief()}` },
-      { role: 'assistant', content: 'Understood.' }, ...msgs.filter((m) => m.content !== '…')];
+      { role: 'assistant', content: 'Understood.' }, ...msgs.filter((m) => m.content)];
     if (prompt[prompt.length - 1].role !== 'user') prompt.push({ role: 'user', content: text });
-    const r = await sampler(prompt, { onText: ({ text }) => { out.textContent = text; $('feed').scrollTop = $('feed').scrollHeight; }, modelTier: 'quick' });
-    out.textContent = r.text || 'No answer came back. Try asking again.';
+    const r = await sampler(prompt, { onText: ({ text }) => { ensure().textContent = text; $('feed').scrollTop = $('feed').scrollHeight; }, modelTier: 'quick' });
+    ensure().textContent = r.text || 'No answer came back. Ask again, or try one of the suggestions below.';
     history[history.length - 1].content = out.textContent;
   } catch (e) {
-    out.textContent = e && e.code === 'rate_limited' ? 'Too many questions at once. Wait a moment and ask again.' : 'I could not answer that here. Try one of the suggestions below.';
+    ensure().textContent = e && e.code === 'rate_limited' ? 'Too many questions at once. Wait a moment and ask again.' : 'I could not answer that here. Try one of the suggestions below.';
   }
 }
 $('form').addEventListener('submit', (e) => { e.preventDefault(); const t = $('ask').value; $('ask').value = ''; send(t); });
@@ -505,6 +615,16 @@ setInterval(() => {
   if (changed) { renderTop(); if (st.view === 'board') document.querySelectorAll('.card .meter').forEach((m, i) => { const r = st.running[i]; if (!r) return; m.querySelector('.fill').style.width = (r.spent / r.cap * 100).toFixed(1) + '%'; m.querySelector('.row span').textContent = `Spent ${usd(r.spent)}`; }); }
 }, 3000);
 
+// Keyboard: / focuses the agent box, Esc leaves a run detail or the box, arrow keys move through the lineage.
+document.addEventListener('keydown', (e) => {
+  const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
+  if (e.key === '/' && !typing) { e.preventDefault(); showPane('right'); setAgentView(false); $('ask').focus(); }
+  else if (e.key === 'Escape') { if (typing) document.activeElement.blur(); else if (st.view === 'detail') { st.view = 'board'; st.node = null; render(); } }
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement?.classList.contains('node')) {
+    e.preventDefault(); const all = [...document.querySelectorAll('.node')]; const i = all.indexOf(document.activeElement);
+    all[Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
+  }
+});
 function render() { renderTop(); renderTree(); if (st.view === 'detail' && st.node) renderDetail(); else renderBoard(); }
 say('agent', 'Morning. Overnight, the SONIC run on AMASS shard 2 started and is about two thirds done. Two proposals are waiting on your board: a harder held-out set ($3 to $5) and a deeper decoder ($45 to $95, with a $1 calibration first). I would approve the held-out set first, since every later comparison depends on it.');
 render();
