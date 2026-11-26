@@ -27,7 +27,6 @@
   --lift: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35); color-scheme: dark }
 * { box-sizing: border-box; }
 body { background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 17px; line-height: 1.55; }
-.money, .big, .strip strong, .breakdown dd, #dSpentV, .kv dd { font-variant-numeric: tabular-nums; }
 .page { max-width: 1160px; margin: 0 auto; padding-block: 0 56px; padding-left: max(20px, env(safe-area-inset-left, 0px));
   padding-right: max(20px, env(safe-area-inset-right, 0px)); }
 h1, h2, h3 { margin: 0; text-wrap: balance; word-break: keep-all; }
@@ -45,7 +44,19 @@ a { color: var(--accent); }
 .btn { font: inherit; font-size: 16px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
   height: 46px; padding: 0 20px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); text-decoration: none; cursor: pointer; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn:active { transform: translateY(1px); }
+.btn { transition: background-color .1s, border-color .1s, filter .1s; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.lang button:hover:not([aria-pressed="true"]), .seg button:hover:not([aria-pressed="true"]) { color: var(--ink); border-color: var(--muted); }
+summary:hover { color: var(--accent); }
+.field-err { font-size: 14px; color: var(--stop); }
+.field-err:empty { display: none; }
+input[aria-invalid="true"] { border-color: var(--stop); }
+.sent { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 6px; border: 1px solid var(--pass); }
+.sent strong { color: var(--pass); font-size: 17px; }
+.status.info { color: var(--muted); }
+@media (pointer: coarse) { .lang button { height: 44px; } }
 .btn:disabled { opacity: .6; cursor: default; }
 .nav .btn { height: 38px; font-size: 15px; padding: 0 14px; }
 
@@ -196,7 +207,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 14px; 
   .ledger td { padding: 0; border: 0; }
   .ledger td.out { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .btn:active:not(:disabled) { transform: none; } .btn { transition: none; } }
 </style>
 
 <div class="page">
@@ -348,6 +359,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 14px; 
             <div class="field"><label for="runs" data-i="fRuns">Number of runs</label><input type="number" id="runs" min="1" max="500" step="1" value="12"></div>
           </div>
         </div>
+        <div class="hint" id="clampNote" role="status"></div>
         <div id="robotIn" hidden>
           <div class="field"><label for="mh" data-i="fMh">Hours of motion data</label><input type="number" id="mh" min="0.1" max="5000" step="0.1" value="20">
             <div class="hint" data-i="fMhHint">Three passes over your data, starting from a pretrained tracker.</div></div>
@@ -359,13 +371,18 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 14px; 
         <form class="req" id="req" novalidate>
           <h3 data-i="reqTitle">Get a confirmed quote</h3>
           <div class="two">
-            <div class="field"><label for="contact" data-i="rContact">Work email</label><input type="email" id="contact" maxlength="160" autocomplete="email" required></div>
+            <div class="field"><label for="contact" data-i="rContact">Work email</label><input type="email" id="contact" maxlength="160" autocomplete="email" required aria-describedby="contactErr"><span class="field-err" id="contactErr" role="alert"></span></div>
             <div class="field"><label for="team" data-i="rTeam">Team (optional)</label><input type="text" id="team" maxlength="120" autocomplete="organization"></div>
           </div>
           <div class="field"><label for="notes" data-i="rNotes">What are you training? (optional)</label><textarea id="notes" maxlength="1500"></textarea></div>
           <div><button class="btn primary" type="submit" id="send" data-i="rSend">Send me a confirmed quote</button></div>
           <div class="status" id="status" role="status"></div>
         </form>
+        <div class="sent" id="sent" hidden tabindex="-1">
+          <strong data-i="sentTitle">Request sent</strong>
+          <p id="sentText"></p>
+          <div><button class="btn" type="button" id="again" data-i="again">Send another request</button></div>
+        </div>
       </div>
     </div>
   </section>
@@ -435,6 +452,7 @@ const ZH = {
   eTitle: '估算你接下来这批运行的费用。', eSub: '按当前云 GPU 标价计算算力。短校准跑完后，我们回复确认的报价。',
   kind: '任务类型', kCustom: '你自己的任务', kCustomB: '任意训练脚本', kRobot: '机器人后训练', kRobotB: '速度已实测',
   fGpu: 'GPU', fNgpu: '每次运行的 GPU 数', fHrs: '每次运行小时数', fRuns: '运行次数', fMh: '动作数据时长（小时）', fMhHint: '从预训练跟踪器出发，过 3 遍你的数据。',
+  sentTitle: '申请已发送', again: '再发一份申请',
   reqTitle: '获取确认报价', rContact: '工作邮箱', rTeam: '团队（可选）', rNotes: '你在训练什么？（可选）', rSend: '把确认报价发给我',
   qTitle: '团队最先问的问题',
   q1: '需要改训练代码吗？', a1: '不需要。给出你平时运行的命令，以及评测写分数的文件。代理只改参数和配置，不改代码。',
@@ -452,14 +470,16 @@ const UI = {
   en: { computeOf: (r, p) => `Compute (${r} run${r === 1 ? '' : 's'}, ${p} each)`, sep: ', ', runs: (n) => `${n} run${n === 1 ? '' : 's'}`, gpuh: 'GPU-hours', compute: 'Compute', calib: 'Calibration run', evalc: 'Evaluation',
     cap: 'Suggested total cap', range: (lo, hi) => `likely ${lo} to ${hi}`, robotJob: (h) => `Robot post-training on ${h} h of motion`,
     customJob: (r, n, g, h) => `${r} × ${n}×${g} for ${h} h`, time: 'Training time', on: 'on', hrs: 'h',
-    ok: 'Sent. We will email a confirmed quote after a short calibration run.', need: 'Enter a work email so we can send the quote.',
-    signin: 'Sign in to claude.ai to send this. Your estimate:', fail: 'Not sent. Check your connection and try again.', saving: 'Sending…',
+    ok: (e, s) => `We will email ${e} a confirmed quote after a short calibration run. Your estimate: ${s}.`, need: 'Enter a work email, like name@lab.org, so we can send the quote.',
+    clamp: (f, v) => `${f} is limited to ${v}; the estimate uses that.`,
+    signin: 'Sending needs a claude.ai sign-in. Open this page in claude.ai to send it. Your estimate:', fail: 'Not sent. Check your connection and try again.', saving: 'Sending…',
     running: 'Running', judging: 'Judging', kept: 'Kept' },
   zh: { computeOf: (r, p) => `算力（${r} 次运行，每次 ${p}）`, sep: '，', runs: (n) => `${n} 次运行`, gpuh: 'GPU·时', compute: '算力', calib: '校准运行', evalc: '评测',
     cap: '建议总上限', range: (lo, hi) => `可能 ${lo} 到 ${hi}`, robotJob: (h) => `在 ${h} 小时动作上做机器人后训练`,
     customJob: (r, n, g, h) => `${r} 次，${n}×${g}，每次 ${h} 小时`, time: '训练时间', on: '用', hrs: '小时',
-    ok: '已发送。短校准跑完后，我们会把确认报价发到你的邮箱。', need: '请填写工作邮箱，方便我们发送报价。',
-    signin: '登录 claude.ai 后才能发送。你的估价：', fail: '没有发送成功。检查网络后再试一次。', saving: '发送中…',
+    ok: (e, s) => `短校准跑完后，我们会把确认报价发到 ${e}。你的估价：${s}。`, need: '请填写工作邮箱，例如 name@lab.org，方便我们发送报价。',
+    clamp: (f, v) => `${f}最多 ${v}，估价按这个值计算。`,
+    signin: '发送需要登录 claude.ai。请在 claude.ai 中打开本页再发送。你的估价：', fail: '没有发送成功。检查网络后再试一次。', saving: '发送中…',
     running: '运行中', judging: '评判中', kept: '已保留' },
 };
 const EN = {};
@@ -494,9 +514,20 @@ function estimate() {
     [u.time, `${trainH.toFixed(1)} ${u.hrs} ${u.on} ${gpus}×${one ? 'H100' : 'H200'}`], [u.compute, usd(compute)], [u.evalc, usd(evalc)], [u.cap, usd(total * 1.3)]] };
 }
 let last = null;
+const LIMITS = { hrs: [0.1, 500, 'fHrs'], runs: [1, 500, 'fRuns'], mh: [0.1, 5000, 'fMh'] };
+function clampNote() {
+  const u = UI[lang];
+  for (const [id, [lo, hi, key]] of Object.entries(LIMITS)) {
+    if (($(id).closest('[hidden]'))) continue;
+    const v = parseFloat($(id).value);
+    if (Number.isFinite(v) && (v > hi || v < lo)) return u.clamp((lang === 'zh' && ZH[key]) || EN[key], v > hi ? hi : lo);
+  }
+  return '';
+}
 function renderEstimate() {
   const e = last = estimate(), u = UI[lang];
   $('tBig').textContent = usd(e.total);
+  $('clampNote').textContent = clampNote();
   $('tSmall').textContent = e.job + u.sep + u.range(usd(e.lo), usd(e.hi));
   const dl = $('breakdown'); dl.textContent = '';
   for (const [a, b] of e.rows) { const dt = document.createElement('dt'); dt.textContent = a; const dd = document.createElement('dd'); dd.textContent = b; dl.append(dt, dd); }
@@ -564,22 +595,28 @@ let db = null, me = null;
   } catch (e) {}
 })();
 function setStatus(text, cls) { const s = $('status'); s.textContent = text; s.className = 'status ' + (cls || ''); }
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function fieldErr(msg) { $('contactErr').textContent = msg || ''; $('contact').setAttribute('aria-invalid', msg ? 'true' : 'false'); }
 $('req').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const u = UI[lang], e = last || estimate();
   const contact = $('contact').value.trim();
-  if (!contact || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) { setStatus(u.need, 'err'); $('contact').focus(); return; }
+  if (!EMAIL.test(contact)) { fieldErr(u.need); $('contact').focus(); return; }
+  fieldErr('');
   const summary = `${e.job}: ${usd(e.total)} (${usd(e.lo)}–${usd(e.hi)})`;
-  if (!db || !me) { setStatus(`${u.signin} ${summary}`, 'err'); return; }
-  const btn = $('send'); btn.disabled = true; setStatus(u.saving);
+  if (!db || !me) { setStatus(`${u.signin} ${summary}`, 'info'); return; }
+  const btn = $('send'); btn.disabled = true; btn.textContent = u.saving; setStatus('');
   try {
     await db.doc('requests/' + me).set({ contact: contact.slice(0, 160), team: $('team').value.trim().slice(0, 120), notes: $('notes').value.trim().slice(0, 1500),
       kind: st.kind, job: e.job, usd: Math.round(e.total), lo: Math.round(e.lo), hi: Math.round(e.hi), lang, at: Date.now() });
-    setStatus(u.ok, 'ok');
+    $('sentText').textContent = u.ok(contact, summary);
+    $('req').hidden = true; $('sent').hidden = false; $('sent').focus();
   } catch (err) { setStatus(u.fail, 'err'); }
-  btn.disabled = false;
+  btn.disabled = false; btn.textContent = (lang === 'zh' && ZH.rSend) || EN.rSend;
 });
-$('contact').addEventListener('blur', () => { const v = $('contact').value.trim(); if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) setStatus(UI[lang].need, 'err'); });
+$('contact').addEventListener('blur', () => { const v = $('contact').value.trim(); fieldErr(v && !EMAIL.test(v) ? UI[lang].need : ''); });
+$('contact').addEventListener('input', () => { if ($('contact').getAttribute('aria-invalid') === 'true' && EMAIL.test($('contact').value.trim())) fieldErr(''); });
+$('again').addEventListener('click', () => { $('sent').hidden = true; $('req').hidden = false; setStatus(''); $('notes').value = ''; $('contact').focus(); });
 function watchRequests() {
   const panel = $('ownerPanel'), body = $('ownerRows');
   db.collection('requests').orderBy('at', 'desc').onSnapshot((snap) => {
