@@ -1,5 +1,12 @@
 """Local preview of the web pages: python3 web/serve.py, then open http://localhost:8800
 
+  /           sign-in, with today's top papers alongside
+  /home       researcher home: today's research feed, projects, start an experiment
+  /app        project workspace
+  /about      public product page
+  /api/feed   today's feed as JSON (web/feed.py, cached 30 min)
+  /pages      list of every page
+
 The pages are written for claude.ai artifacts, which add the document skeleton (doctype, charset, viewport, a small
 reset) at publish time. This server adds the same skeleton so the pages render the same way locally. Features that
 need claude.ai (the agent's free-form answers, saving quote requests) fall back to their offline behavior.
@@ -8,17 +15,22 @@ need claude.ai (the agent's free-form answers, saving quote requests) fall back 
 from __future__ import annotations
 
 import html
+import json
 import http.server
 import pathlib
 import sys
 
 WEB = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(WEB))
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8800
+ROUTES = {"": "login.html", "login": "login.html", "home": "home.html", "app": "workspace.html", "about": "landing.html"}
 PAGES = [
   ("workspace.html", "Workspace", "Daily project screen: experiment lineage, the approval board, the agent and a terminal.",
    "https://claude.ai/artifact/ChByxyYo4R8HCXDB9fYPuq"),
   ("landing.html", "Landing page", "Public page: what the platform does, receipts from real runs, the cost estimator and quote requests.",
    "https://claude.ai/artifact/ALGeTP82SjddtvvWkjPB4M"),
+  ("home.html", "Home", "After sign-in: today's papers, models, Spaces, datasets and repos, your projects, and a box to start an experiment.", "local only"),
+  ("login.html", "Sign in", "Email-link sign-in that leads into the workspace. Prototype: sends no email.", "local only"),
   ("workbench.html", "Workbench (earlier)", "First prototype of lineage, proposals, run detail and budget. Replaced by the workspace.",
    "https://claude.ai/artifact/NrKuGsnbgxwy5Sh4Qpsh1b"),
 ]
@@ -53,8 +65,15 @@ p {{ margin: 6px 0 0; color: var(--muted); }}
 class Handler(http.server.BaseHTTPRequestHandler):
   def do_GET(self):
     name = self.path.split("?")[0].lstrip("/") or ""
-    if name == "":
+    if name in ("api/feed", "feed_snapshot.json"):
+      import feed
+      data = json.dumps(feed.feed(force="force=1" in self.path) if name == "api/feed" else json.loads((WEB / name).read_text())).encode()
+      self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(data)))
+      self.end_headers(); self.wfile.write(data); return
+    if name == "pages":
       body = index()
+    elif name in ROUTES:
+      body = (WEB / ROUTES[name]).read_text()
     elif name in {p[0] for p in PAGES}:
       body = (WEB / name).read_text()
     else:
@@ -72,5 +91,5 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-  print(f"ARP pages at http://localhost:{PORT}")
+  print(f"ARP at http://localhost:{PORT}: sign in, then /home, /app; /about, /pages")
   http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

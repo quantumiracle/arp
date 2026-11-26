@@ -1,0 +1,386 @@
+{
+ "fetched_at": "2026-11-26T17:13:57+00:00",
+ "errors": {},
+ "papers": [
+  {
+   "title": "Real2SimLab: A Unified Platform for Real-to-Simulation Transfer",
+   "url": "https://huggingface.co/papers/2611.34849",
+   "id": "2611.34849",
+   "upvotes": 101,
+   "org": "PKU-VaLuE-Lab",
+   "summary": "Real-to-simulation transfer, which builds simulations from real-world observations, has long been studied in research and industry. Recently, coding agents have become capable of generating simulation programs from video recordings, and sev",
+   "github": "https://github.com/Real2SimHub/Real2SimLab",
+   "date": "2026-11-24"
+  },
+  {
+   "title": "Sage-Med: Scaling Medical Multimodal Intelligence",
+   "url": "https://huggingface.co/papers/2611.34575",
+   "id": "2611.34575",
+   "upvotes": 82,
+   "org": "Shanghai AI Laboratory",
+   "summary": "Establishing effective scaling laws for medical multimodal large language models (MLLMs) remains a persistent and fundamental challenge. Our systematic evaluation shows that existing medical MLLMs tend to underperform frontier general-purpo",
+   "github": "https://github.com/Sage-Med/Sage-Med-Preview",
+   "date": "2026-11-24"
+  },
+  {
+   "title": "Mixture-of-Loops Transformer",
+   "url": "https://huggingface.co/papers/2611.34923",
+   "id": "2611.34923",
+   "upvotes": 57,
+   "org": "ByteDance Seed",
+   "summary": "A Mixture-of-Loops Transformer reuses key-value memory across loops and depths, and its U-shaped variant improves pretraining efficiency and inference latency.",
+   "github": "https://github.com/hustvl/MoLT",
+   "date": "2026-11-24"
+  },
+  {
+   "title": "VibeVideoAgent: Closing the Perceptual Loop for Code-Driven Video Generation",
+   "url": "https://huggingface.co/papers/2611.34237",
+   "id": "2611.34237",
+   "upvotes": 54,
+   "org": "Kling-Keye",
+   "summary": "Code-driven video generation asks a coding agent to write and run rendering programs. This gives exact control over typography, data visualizations, synchronized audio, and multi-shot scenes, and it leaves an editable project behind. A prog",
+   "github": "https://github.com/Kling-Keye/VibeVideoAgent",
+   "date": "2026-11-24"
+  },
+  {
+   "title": "DyLoMo-DiT: Dynamic Looped Mixture-of-Experts Diffusion Transformers",
+   "url": "https://huggingface.co/papers/2611.30844",
+   "id": "2611.30844",
+   "upvotes": 50,
+   "org": "",
+   "summary": "A dynamic looped mixture-of-experts diffusion transformer reuses shared parameters and varies compute across noise levels, improving image generation quality under matched budgets.",
+   "github": "https://github.com/OneBoxCream/DyLoMo-DiT",
+   "date": "2026-11-22"
+  },
+  {
+   "title": "PyRUA-Dex: Learning Programmatic Policies for Dexterous Bimanual Manipulation with Coding Agents",
+   "url": "https://huggingface.co/papers/2611.33144",
+   "id": "2611.33144",
+   "upvotes": 43,
+   "org": "DAGroup-PKU",
+   "summary": "A framework enables coding agents to develop dexterous manipulation policies without demonstrations by exploring and distilling successful attempts into a program, then refining it for strong simulated and real-world results.",
+   "github": "",
+   "date": "2026-11-23"
+  },
+  {
+   "title": "Improving and Expanding Video Editing Capabilities Without Videos",
+   "url": "https://huggingface.co/papers/2611.34941",
+   "id": "2611.34941",
+   "upvotes": 40,
+   "org": "Carnegie Mellon University School of Computer Science",
+   "summary": "Image-to-Video Transfer improves pretrained video editors by training them as image editors on single images, enabling new video editing tasks and state-of-the-art results on OpenVE-Bench and OpenVE++.",
+   "github": "https://github.com/HorizonWind2004/i2v-transfer",
+   "date": "2026-11-24"
+  },
+  {
+   "title": "DocSEAM: Bidirectional Cross-Page Encoding for Multi-Page Document Understanding",
+   "url": "https://huggingface.co/papers/2611.34420",
+   "id": "2611.34420",
+   "upvotes": 26,
+   "org": "MMLab@NTU",
+   "summary": "DocSEAM is a lightweight module between a pretrained vision encoder and language model that enriches page visual tokens with neighboring-page context via center-anchored masked self-attention, improving multi-page document VQA and reducing ",
+   "github": "https://github.com/mossbee/DocSEAM",
+   "date": "2026-11-24"
+  },
+  {
+   "title": "Let Vision-Language Models Generate Images through Their Representations",
+   "url": "https://huggingface.co/papers/2611.31237",
+   "id": "2611.31237",
+   "upvotes": 24,
+   "org": "KAIST AI",
+   "summary": "Integral converts a pretrained vision-language model into a unified multimodal model by constructing a shared visual representation space, preserving understanding while enabling strong visual generation.",
+   "github": "https://github.com/the-jb/integral",
+   "date": "2026-11-22"
+  },
+  {
+   "title": "HOG-WAM: Improving Visual Robustness through Future Gradient Prediction",
+   "url": "https://huggingface.co/papers/2611.34811",
+   "id": "2611.34811",
+   "upvotes": 22,
+   "org": "intelligence++",
+   "summary": "HOG-WAM improves visually robust control in world-action models by adding future Histograms of Oriented Gradients as auxiliary structural supervision through a training-only HOG diffusion transformer, yielding higher success under observati",
+   "github": "https://github.com/iPPLab/HOG-WAM",
+   "date": "2026-11-24"
+  },
+  {
+   "title": "Playfulness as Feedback for Agentic Game Development",
+   "url": "https://huggingface.co/papers/2611.33457",
+   "id": "2611.33457",
+   "upvotes": 18,
+   "org": "Show Lab",
+   "summary": "Play2Evolve uses AI agents to iteratively playtest, diagnose, and improve generated games through initialization, refinement, and evolution stages, enhancing functionality, visuals, and gameplay quality.",
+   "github": "https://github.com/showlab/Play2Evolve",
+   "date": "2026-11-23"
+  },
+  {
+   "title": "EgoUseBench: Benchmarking Computer-Use Agents under Evolving First-Person Contexts",
+   "url": "https://huggingface.co/papers/2611.34466",
+   "id": "2611.34466",
+   "upvotes": 18,
+   "org": "Zhejiang University",
+   "summary": "AI wearables, such as smart glasses, extend the context available to agents beyond digital environments to users' physical surroundings. With these devices, computer tasks can originate from users' ongoing activities rather than solely from",
+   "github": "https://github.com/YurunChen/EgoUseBench",
+   "date": "2026-11-24"
+  }
+ ],
+ "models": [
+  {
+   "id": "thinkingmachines/Inkling-2-Mini",
+   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+   "likes": 6178,
+   "score": 1382.5,
+   "task": "image-text-to-text",
+   "downloads": 96527
+  },
+  {
+   "id": "unsloth/Inkling-2-Mini-GGUF",
+   "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF",
+   "likes": 1440,
+   "score": 1213,
+   "task": "image-text-to-text",
+   "downloads": 2445633
+  },
+  {
+   "id": "inworld/voice-isolator",
+   "url": "https://huggingface.co/inworld/voice-isolator",
+   "likes": 935,
+   "score": 539,
+   "task": "audio-to-audio",
+   "downloads": 15244
+  },
+  {
+   "id": "AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
+   "url": "https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
+   "likes": 886,
+   "score": 492.79999999999995,
+   "task": "image-text-to-text",
+   "downloads": 762491
+  },
+  {
+   "id": "SulphurAI/Sulphur-3",
+   "url": "https://huggingface.co/SulphurAI/Sulphur-3",
+   "likes": 1180,
+   "score": 469,
+   "task": "",
+   "downloads": 189735
+  },
+  {
+   "id": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+   "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+   "likes": 469,
+   "score": 419,
+   "task": "text-generation",
+   "downloads": 59366
+  },
+  {
+   "id": "Lightricks/LTX-2.5",
+   "url": "https://huggingface.co/Lightricks/LTX-2.5",
+   "likes": 13523,
+   "score": 319,
+   "task": "image-to-video",
+   "downloads": 3041405
+  },
+  {
+   "id": "apple/DepthPro2",
+   "url": "https://huggingface.co/apple/DepthPro2",
+   "likes": 1273,
+   "score": 214.5,
+   "task": "depth-estimation",
+   "downloads": 0
+  }
+ ],
+ "spaces": [
+  {
+   "id": "JCisHERE/wan2-2-i2v-v3",
+   "url": "https://huggingface.co/spaces/JCisHERE/wan2-2-i2v-v3",
+   "likes": 803,
+   "score": 213,
+   "task": "gradio",
+   "downloads": null
+  },
+  {
+   "id": "MiniMaxAI/minimax-h3-image",
+   "url": "https://huggingface.co/spaces/MiniMaxAI/minimax-h3-image",
+   "likes": 366,
+   "score": 119,
+   "task": "gradio",
+   "downloads": null
+  },
+  {
+   "id": "Lakonik/pi-H3",
+   "url": "https://huggingface.co/spaces/Lakonik/pi-H3",
+   "likes": 187,
+   "score": 111,
+   "task": "gradio",
+   "downloads": null
+  },
+  {
+   "id": "huggingface/moe-blogpost",
+   "url": "https://huggingface.co/spaces/huggingface/moe-blogpost",
+   "likes": 861,
+   "score": 95,
+   "task": "docker",
+   "downloads": null
+  },
+  {
+   "id": "waitinghere/Krea2T-Revamped",
+   "url": "https://huggingface.co/spaces/waitinghere/Krea2T-Revamped",
+   "likes": 186,
+   "score": 82,
+   "task": "gradio",
+   "downloads": null
+  },
+  {
+   "id": "hugging-apps/bfs-best-face-swap",
+   "url": "https://huggingface.co/spaces/hugging-apps/bfs-best-face-swap",
+   "likes": 1103,
+   "score": 78,
+   "task": "gradio",
+   "downloads": null
+  },
+  {
+   "id": "joelniklaus/harness-leaderboard",
+   "url": "https://huggingface.co/spaces/joelniklaus/harness-leaderboard",
+   "likes": 560,
+   "score": 77,
+   "task": "docker",
+   "downloads": null
+  },
+  {
+   "id": "rdata92/LTX-2.3-10Eros",
+   "url": "https://huggingface.co/spaces/rdata92/LTX-2.3-10Eros",
+   "likes": 280,
+   "score": 51,
+   "task": "gradio",
+   "downloads": null
+  }
+ ],
+ "datasets": [
+  {
+   "id": "Vyber07/cyber-security",
+   "url": "https://huggingface.co/datasets/Vyber07/cyber-security",
+   "likes": 2076,
+   "score": 590,
+   "task": "",
+   "downloads": 58547
+  },
+  {
+   "id": "Angais/pixel-art-atlas-1.4m",
+   "url": "https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m",
+   "likes": 770,
+   "score": 37,
+   "task": "",
+   "downloads": 80347
+  },
+  {
+   "id": "google/physical-engineerings-last-exam",
+   "url": "https://huggingface.co/datasets/google/physical-engineerings-last-exam",
+   "likes": 308,
+   "score": 31,
+   "task": "",
+   "downloads": 512659
+  },
+  {
+   "id": "nvidia/simready-assets",
+   "url": "https://huggingface.co/datasets/nvidia/simready-assets",
+   "likes": 1812,
+   "score": 24,
+   "task": "",
+   "downloads": 1515140
+  },
+  {
+   "id": "nvidia/USDCraft-10K",
+   "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K",
+   "likes": 209,
+   "score": 23.5,
+   "task": "",
+   "downloads": 116712
+  },
+  {
+   "id": "yurun-chen/EgoUseBench",
+   "url": "https://huggingface.co/datasets/yurun-chen/EgoUseBench",
+   "likes": 16,
+   "score": 15,
+   "task": "",
+   "downloads": 0
+  },
+  {
+   "id": "ccore/ThreeJS-3D-Scenes-v2",
+   "url": "https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2",
+   "likes": 133,
+   "score": 14.5,
+   "task": "",
+   "downloads": 2960
+  },
+  {
+   "id": "JaimeMaLangue/JML-fon-speech-v1",
+   "url": "https://huggingface.co/datasets/JaimeMaLangue/JML-fon-speech-v1",
+   "likes": 114,
+   "score": 13,
+   "task": "",
+   "downloads": 927
+  }
+ ],
+ "repos": [
+  {
+   "id": "alesha-pro/llm.asm",
+   "url": "https://github.com/alesha-pro/llm.asm",
+   "stars": 1245,
+   "about": "Qwen3-0.6B inference (12 KB), bare-metal bootable OS (22 KB), and from-scratch Mini-GPT trainer with live Braille TUI (32 KB) in 100% pure x86-64 NASM assembly.",
+   "lang": "Assembly"
+  },
+  {
+   "id": "sharukh01621/first-line-to-first-paper",
+   "url": "https://github.com/sharukh01621/first-line-to-first-paper",
+   "stars": 35,
+   "about": "From First Line to First Paper: 860-page open textbook + 182 Google Colab notebooks mastering Python, Biostatistics, ML, and PyTorch Deep Learning.",
+   "lang": "Jupyter Notebook"
+  },
+  {
+   "id": "viniciusscience/fishid-studio",
+   "url": "https://github.com/viniciusscience/fishid-studio",
+   "stars": 32,
+   "about": "Open-source Computer Vision & Deep Learning platform for Marine Fish Identification, Fisheries Electronic Monitoring (EM), Video Tracking (ByteTrack + SAM 2) & ",
+   "lang": "Python"
+  },
+  {
+   "id": "limi124/Geo-ML",
+   "url": "https://github.com/limi124/Geo-ML",
+   "stars": 22,
+   "about": "Geo-ML｜地理人的机器学习课：多源栅格对齐、空间分块验证、树模型与 SHAP 解释（8 章 Jupyter Notebook 实战教程）",
+   "lang": "Jupyter Notebook"
+  },
+  {
+   "id": "lifeiteng/Flash-SoftDTW",
+   "url": "https://github.com/lifeiteng/Flash-SoftDTW",
+   "stars": 11,
+   "about": "⚡ Fast, memory-lean, exact soft-DTW for PyTorch — CUDA & CPU, dense & banded, forward & backward. Up to 365× faster, no length cap.",
+   "lang": "Python"
+  },
+  {
+   "id": "LEX310Dex/walid-slimani-ai-portfolio",
+   "url": "https://github.com/LEX310Dex/walid-slimani-ai-portfolio",
+   "stars": 8,
+   "about": "Portfolio of Walid Slimani — AI/ML engineer & AI PhD researcher (ELTE). Interactive WebGL site: GLSL particle morphing, GSAP scroll choreography, accessible mot",
+   "lang": "JavaScript"
+  },
+  {
+   "id": "smartlegionlab/from-scratch-neural-networks",
+   "url": "https://github.com/smartlegionlab/from-scratch-neural-networks",
+   "stars": 4,
+   "about": "A collection of real multilayer perceptrons (MLPs) implemented from scratch in pure JavaScript. ",
+   "lang": "JavaScript"
+  },
+  {
+   "id": "youssefismail-dev/limnex-preflight",
+   "url": "https://github.com/youssefismail-dev/limnex-preflight",
+   "stars": 4,
+   "about": "Scan ML model files for secrets, personal data and unsafe pickles before you publish them to Hugging Face, Kaggle or GitHub.",
+   "lang": "Python"
+  }
+ ],
+ "x": {
+  "connected": false,
+  "items": []
+ }
+}

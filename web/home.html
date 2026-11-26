@@ -1,0 +1,300 @@
+<title>mimicplat Home</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: researcher home. Main column: greeting, the box that starts an experiment, projects, what waits for you.
+   Side column (sticky on wide screens): today in research, by source, each item one click from becoming an experiment. */
+:root {
+  --paper: #eef1f4; --panel: #ffffff; --ink: #121a24; --muted: #566273; --rule: #d5dbe2; --soft: #e6eaef;
+  --accent: #2447c9; --accent-ink: #ffffff; --accent-wash: #e3e9fb; --pass: #17804f; --pass-wash: #e2f3ea;
+  --stop: #b42318; --wait: #9a5b00; --wait-wash: #fbefd9; --deep: #141d3d; --deep-ink: #e9edfb; --deep-muted: #a3aed3;
+  --font: "Schibsted Grotesk", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633;
+  --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --pass-wash: #163126;
+  --stop: #f2877b; --wait: #f0b45c; --wait-wash: #3a2c14; --deep: #10172f; --deep-ink: #e9edfb; --deep-muted: #a3aed3; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633;
+  --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --pass-wash: #163126;
+  --stop: #f2877b; --wait: #f0b45c; --wait-wash: #3a2c14; --deep: #10172f; --deep-ink: #e9edfb; --deep-muted: #a3aed3; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; }
+h1, h2, h3 { margin: 0; text-wrap: balance; } p { margin: 0; text-wrap: pretty; }
+a { color: var(--accent); }
+:where(a, button, input, textarea, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border-bottom: 1px solid var(--rule); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--panel); }
+.top-in { max-width: 1280px; margin: 0 auto; height: 58px; display: flex; align-items: center; gap: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { font-weight: 800; font-size: 17px; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; }
+.nav { display: flex; gap: 4px; }
+.nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 6px; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; transition: background-color .1s; }
+.nav a:hover { background: var(--soft); color: var(--ink); }
+.nav a[aria-current="page"] { color: var(--ink); background: var(--soft); }
+.badge { font-size: 12px; font-weight: 700; padding: 0 7px; border-radius: 9px; background: var(--wait-wash); color: var(--wait); }
+.grow { flex: 1; }
+.spend { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.spend strong { color: var(--ink); }
+.ghost { color: var(--muted); text-decoration: none; font-weight: 500; padding: 6px 8px; border-radius: 6px; }
+.ghost:hover { color: var(--ink); background: var(--soft); }
+
+.page { max-width: 1280px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.main { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.hello h1 { font-size: clamp(28px, 3.2vw, 38px); letter-spacing: -0.03em; font-weight: 800; line-height: 1.1; }
+.hello p { color: var(--muted); margin-top: 6px; font-size: 16px; }
+.hello p a { font-weight: 500; }
+
+.start { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+  box-shadow: 0 1px 2px rgba(18, 26, 36, .05), 0 10px 28px rgba(36, 71, 201, .07); }
+.start h2 { font-size: 17px; letter-spacing: -0.01em; }
+.start textarea { font: inherit; font-size: 16px; min-height: 92px; resize: vertical; padding: 12px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); width: 100%; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips button { font: inherit; font-size: 13px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); border-radius: 14px; padding: 4px 11px; cursor: pointer; transition: border-color .1s; }
+.chips button:hover { border-color: var(--muted); }
+select { font: inherit; height: 40px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); padding: 0 10px; }
+.btn { font: inherit; font-weight: 700; height: 40px; padding: 0 16px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink);
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap; transition: border-color .1s, filter .1s; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn:hover:not(:disabled) { border-color: var(--muted); } .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:active:not(:disabled) { transform: translateY(1px); } .btn:disabled { opacity: .6; cursor: default; }
+.hint { font-size: 13px; color: var(--muted); }
+.err { font-size: 13px; color: var(--stop); } .err:empty { display: none; }
+
+.sec { display: flex; flex-direction: column; gap: 12px; }
+.sec > header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.sec h2 { font-size: 18px; letter-spacing: -0.015em; }
+.projects { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+.proj { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; text-decoration: none; color: inherit; transition: border-color .1s; }
+.proj:hover { border-color: var(--accent); }
+.proj h3 { font-size: 17px; letter-spacing: -0.01em; }
+.proj .sub { font-size: 13px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.stats div { display: flex; flex-direction: column; }
+.stats strong { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+.stats span { font-size: 12px; color: var(--muted); }
+.proj.new { border-style: dashed; align-items: flex-start; justify-content: center; color: var(--muted); background: transparent; }
+.proj.new strong { color: var(--ink); font-size: 16px; }
+.waiting { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; }
+.waiting li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+.waiting li:last-child { border-bottom: 0; }
+.waiting .t { font-weight: 500; }
+.waiting .m { font-size: 13px; color: var(--muted); grid-column: 1; }
+.waiting .q { font-weight: 700; white-space: nowrap; grid-row: 1 / 3; grid-column: 2; }
+.waiting .btn { grid-row: 1 / 3; grid-column: 3; }
+
+/* today in research */
+.today { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 74px); background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 100px); min-width: 0; }
+.today > header { padding: 14px 16px 0; display: flex; flex-direction: column; gap: 10px; }
+.today .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.today h2 { font-size: 17px; letter-spacing: -0.01em; }
+.fresh { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.fresh button { font: inherit; font-size: 12px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; }
+.fresh button:disabled { color: var(--muted); cursor: default; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--rule); margin: 0 -16px; padding: 0 12px; scrollbar-width: none; }
+.tabs button { font: inherit; font-size: 14px; border: 0; background: none; color: var(--muted); padding: 8px 8px 10px; cursor: pointer; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
+.tabs button:hover { color: var(--ink); }
+.list { overflow: auto; padding: 4px 16px 12px; }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.item:last-child { border-bottom: 0; }
+.item a.t { color: var(--ink); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.item a.t:hover { color: var(--accent); }
+.item .metric { font-size: 13px; color: var(--muted); white-space: nowrap; text-align: right; }
+.item .m { font-size: 13px; color: var(--muted); grid-column: 1 / -1; }
+.item .m code { font-family: var(--mono); font-size: 12px; }
+.item .s { font-size: 13px; color: var(--muted); grid-column: 1 / -1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.item .try { grid-column: 1 / -1; justify-self: start; font: inherit; font-size: 13px; font-weight: 500; color: var(--accent); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+.item .try:hover { text-decoration: underline; }
+.skel { height: 54px; border-bottom: 1px solid var(--rule); background: linear-gradient(90deg, transparent, var(--soft), transparent); background-size: 200% 100%; animation: sh 1.4s infinite; }
+@keyframes sh { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.notice { margin: 12px 0; padding: 12px; border-radius: 8px; background: var(--soft); font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+.notice strong { color: var(--ink); }
+.notice code { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+
+@media (max-width: 980px) {
+  .page { grid-template-columns: minmax(0, 1fr); }
+  .today { position: static; max-height: none; }
+  .nav .opt, .spend { display: none; }
+}
+@media (max-width: 560px) {
+  .top-in { gap: 10px; } .nav a[aria-current="page"] { display: none; } .ghost { white-space: nowrap; }
+  .projects { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .waiting li { grid-template-columns: minmax(0, 1fr) auto; }
+  .waiting .q { grid-row: auto; grid-column: 1; } .waiting .btn { grid-row: 1 / 3; grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .btn:active:not(:disabled) { transform: none; } .skel { animation: none; } * { transition: none !important; } }
+</style>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="/home" id="homeLink">mimicplat</a>
+    <nav class="nav" aria-label="Main">
+      <a href="/home" aria-current="page">Home</a>
+      <a class="opt" href="/app" data-app>Humanoid motion tracker</a>
+      <a href="/app" data-app>Approvals <span class="badge" id="badge">2</span></a>
+    </nav>
+    <div class="grow"></div>
+    <span class="spend"><strong id="spent">$383</strong> of $600 this month</span>
+    <a class="ghost" href="/" id="signout">Sign out</a>
+  </div>
+</header>
+
+<div class="page">
+  <main class="main">
+    <section class="hello">
+      <h1 id="greet">Good morning</h1>
+      <p id="summary"></p>
+    </section>
+
+    <section class="start" aria-labelledby="startTitle">
+      <h2 id="startTitle">Start an experiment</h2>
+      <label for="idea" style="position:absolute;left:-9999px">What do you want to find out?</label>
+      <textarea id="idea" placeholder="What do you want to find out? For example: does a 7-layer decoder beat the wide one on LAFAN1, for under $100?"></textarea>
+      <div class="chips" id="templates" aria-label="Templates"></div>
+      <div class="row">
+        <label for="proj" class="hint">Project</label>
+        <select id="proj"><option>Humanoid motion tracker</option><option value="new">New project</option></select>
+        <div class="grow"></div>
+        <button class="btn primary" id="draft" type="button">Draft it with the agent</button>
+      </div>
+      <p class="hint">The agent writes a plan and a quote. Nothing runs until you approve it.</p>
+      <p class="err" id="ideaErr" role="alert"></p>
+    </section>
+
+    <section class="sec">
+      <header><h2>Projects</h2></header>
+      <div class="projects">
+        <a class="proj" href="/app" data-app>
+          <div><h3>Humanoid motion tracker</h3><p class="sub">Unitree G1 whole-body tracking, 9 experiments</p></div>
+          <div class="stats">
+            <div><strong>96.2%</strong><span>best AMASS</span></div>
+            <div><strong>1</strong><span>running</span></div>
+            <div><strong>2</strong><span>waiting</span></div>
+            <div><strong>$383</strong><span>this month</span></div>
+          </div>
+        </a>
+        <button class="proj new" type="button" id="newProj"><strong>New project</strong><span>Bring a training command and a test.</span></button>
+      </div>
+    </section>
+
+    <section class="sec">
+      <header><h2>Waiting for you</h2><a href="/app" data-app>Open the board</a></header>
+      <ul class="waiting">
+        <li><span class="t">A harder held-out set from Movens</span><span class="m">Humanoid motion tracker, proposed by the agent</span><span class="q">$3 to $5</span><a class="btn" href="/app" data-app>Review</a></li>
+        <li><span class="t">Deeper decoder, 6 to 7 layers</span><span class="m">Humanoid motion tracker, $1 calibration first</span><span class="q">$45 to $95</span><a class="btn" href="/app" data-app>Review</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <aside class="today" aria-labelledby="todayTitle">
+    <header>
+      <div class="hd"><h2 id="todayTitle">Today in research</h2><span class="fresh"><span id="fresh">Loading</span><button type="button" id="refresh">Refresh</button></span></div>
+      <div class="tabs" role="tablist" id="tabs"></div>
+    </header>
+    <div class="list" id="list" role="tabpanel" aria-live="polite"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+  </aside>
+</div>
+
+<script>
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const WS = 'https://claude.ai/artifact/ChByxyYo4R8HCXDB9fYPuq';
+if (!LOCAL) { document.querySelectorAll('[data-app]').forEach((a) => { a.href = WS; }); $id('signout').href = 'https://claude.ai/artifact/ALGeTP82SjddtvvWkjPB4M'; }
+function $id(id) { return document.getElementById(id); }
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const safeUrl = (u) => (/^https:\/\//.test(u || '') ? u : '#');
+const fmt = (n) => (n == null ? '' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n));
+
+// greeting and summary
+const h = new Date().getHours();
+$id('greet').textContent = h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+$id('summary').textContent = `${new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}. One run in progress, two proposals waiting for you.`;
+
+// start an experiment
+const TEMPLATES = [
+  ['Post-train a robot policy', 'Post-train the humanoid tracker on my new motion clips and compare it with PinTracker-S and SONIC on AMASS.'],
+  ['Fine-tune a model', 'Fine-tune a model on my data and keep it only if it beats the current checkpoint on my eval.'],
+  ['Sweep settings', 'Sweep learning rate and batch size for the current recipe, spending at most $100 in total.'],
+  ['Reproduce a paper', 'Reproduce the main result of this paper on our setup and say how close we get: '],
+];
+for (const [label, text] of TEMPLATES) {
+  const b = el('button', '', label); b.type = 'button';
+  b.addEventListener('click', () => { const t = $id('idea'); t.value = text; t.focus(); t.setSelectionRange(text.length, text.length); $id('ideaErr').textContent = ''; });
+  $id('templates').appendChild(b);
+}
+function draft() {
+  const text = $id('idea').value.trim();
+  if (text.length < 12) { $id('ideaErr').textContent = 'Describe the experiment in a sentence, or pick a template.'; $id('idea').focus(); return; }
+  try { sessionStorage.setItem('arp-draft', JSON.stringify({ text, project: $id('proj').value, at: Date.now() })); } catch (e) {}
+  const b = $id('draft'); b.disabled = true; b.textContent = 'Opening the project…';
+  location.href = LOCAL ? '/app' : WS;
+}
+$id('draft').addEventListener('click', draft);
+$id('idea').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) draft(); });
+$id('newProj').addEventListener('click', () => { $id('proj').value = 'new'; const t = $id('idea'); t.value = 'New project: '; t.focus(); });
+
+// today in research
+const TABS = [['papers', 'Papers'], ['models', 'Models'], ['spaces', 'Spaces'], ['datasets', 'Datasets'], ['repos', 'GitHub'], ['x', 'X']];
+let feed = null, live = false, tab = 'papers';
+try { tab = localStorage.getItem('arp-tab') || 'papers'; } catch (e) {}
+function tryIt(text) { const t = $id('idea'); t.value = text; $id('ideaErr').textContent = ''; t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.focus({ preventScroll: true }); }
+function item(title, url, metric, meta, summary, tryText) {
+  const d = el('div', 'item'); const a = el('a', 't', title); a.href = safeUrl(url); a.target = '_blank'; a.rel = 'noopener';
+  d.append(a, el('span', 'metric', metric));
+  if (meta) d.appendChild(meta);
+  if (summary) d.appendChild(el('p', 's', summary));
+  if (tryText) { const b = el('button', 'try', 'Test this in a project'); b.type = 'button'; b.addEventListener('click', () => tryIt(tryText)); d.appendChild(b); }
+  return d;
+}
+function meta(parts, code) { const m = el('span', 'm', parts.filter(Boolean).join(', ')); if (code) { if (m.textContent) m.append(', '); m.appendChild(el('code', '', code)); } return m; }
+function renderTabs() {
+  const t = $id('tabs'); t.textContent = '';
+  for (const [k, label] of TABS) {
+    const b = el('button', '', label); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(k === tab));
+    b.addEventListener('click', () => { tab = k; try { localStorage.setItem('arp-tab', k); } catch (e) {} renderTabs(); renderList(); });
+    t.appendChild(b);
+  }
+}
+function renderList() {
+  const L = $id('list'); L.textContent = ''; L.scrollTop = 0;
+  if (!feed) { L.appendChild(el('div', 'notice', 'The feed could not be loaded. Check the connection and refresh.')); return; }
+  const rows = feed[tab];
+  if (tab === 'x') {
+    if (!rows?.connected) {
+      const n = el('div', 'notice'); n.append(el('strong', '', 'Connect X to see research posts'));
+      const p = el('p'); p.append('X has no free read access. Start the local server with ', el('code', '', 'X_BEARER_TOKEN'), ' set to your X API token and this tab lists the most-liked posts linking to arXiv or Hugging Face papers.');
+      n.appendChild(p); L.appendChild(n); return;
+    }
+    for (const x of rows.items) L.appendChild(item(x.text, x.url, `♥ ${fmt(x.likes)}`, meta(['@' + x.author])));
+    return;
+  }
+  if (feed.errors?.[tab]) L.appendChild(el('div', 'notice', `This source did not answer just now; showing the last copy. (${feed.errors[tab]})`));
+  if (!rows?.length) { L.appendChild(el('div', 'notice', 'Nothing here today.')); return; }
+  for (const r of rows) {
+    if (tab === 'papers') L.appendChild(item(r.title, r.url, `▲ ${r.upvotes}`, meta([r.org], r.id), r.summary, `Reproduce the main result of "${r.title}" (${r.url}) on our setup, and say how close we get.`));
+    else if (tab === 'models') L.appendChild(item(r.id, r.url, `♥ ${fmt(r.likes)}`, meta([r.task, r.downloads != null ? fmt(r.downloads) + ' downloads' : '']), '', `Evaluate ${r.id} on our fixed test and compare it with our best checkpoint.`));
+    else if (tab === 'spaces') L.appendChild(item(r.id, r.url, `♥ ${fmt(r.likes)}`, meta([r.task]), ''));
+    else if (tab === 'datasets') L.appendChild(item(r.id, r.url, `♥ ${fmt(r.likes)}`, meta([r.task]), '', `Fine-tune our model on ${r.id} and keep it only if it beats the current checkpoint.`));
+    else if (tab === 'repos') L.appendChild(item(r.id, r.url, `★ ${fmt(r.stars)}`, meta([r.lang, 'created this week']), r.about));
+  }
+}
+async function load(force) {
+  const btn = $id('refresh'); btn.disabled = true; $id('fresh').textContent = force ? 'Refreshing' : 'Loading';
+  for (const url of LOCAL ? ['/api/feed', 'feed_snapshot.json'] : ['feed_snapshot.json']) {
+    try { const r = await fetch(url === '/api/feed' && force ? url + '?force=1' : url, { cache: 'no-store' }); if (r.ok) { feed = await r.json(); live = url === '/api/feed'; break; } } catch (e) {}
+  }
+  const t = feed ? new Date(feed.fetched_at) : null;
+  $id('fresh').textContent = !t ? 'Unavailable' : (live ? 'Updated ' : 'Snapshot from ') + t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + (live ? '' : ', ' + t.toLocaleDateString([], { month: 'short', day: 'numeric' }));
+  btn.disabled = false; btn.hidden = !live && !LOCAL;
+  renderTabs(); renderList();
+}
+$id('refresh').addEventListener('click', () => load(true));
+document.addEventListener('keydown', (e) => { if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) { e.preventDefault(); $id('idea').focus(); } });
+renderTabs(); load(false);
+</script>

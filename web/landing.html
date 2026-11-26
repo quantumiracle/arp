@@ -59,6 +59,8 @@ input[aria-invalid="true"] { border-color: var(--stop); }
 @media (pointer: coarse) { .lang button { height: 44px; } }
 .btn:disabled { opacity: .6; cursor: default; }
 .nav .btn { height: 38px; font-size: 15px; padding: 0 14px; }
+.signin { color: var(--ink); font-weight: 700; font-size: 15px; text-decoration: none; padding: 8px 6px; border-radius: 6px; }
+.signin:hover { color: var(--accent); }
 
 /* hero */
 .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 56px; align-items: center; padding-block: 40px 64px; }
@@ -218,6 +220,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 14px; 
         <button type="button" id="lang-en" aria-pressed="true">EN</button>
         <button type="button" id="lang-zh" aria-pressed="false">中文</button>
       </div>
+      <a class="signin" id="signin" href="/login" data-i="signIn">Sign in</a>
       <a class="btn primary" href="#estimate" data-i="cta">Get my estimate</a>
     </div>
   </header>
@@ -423,6 +426,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 14px; 
 
 <script>
 const ZH = {
+  signIn: '登录',
   cta: '获取我的估价', cta2: '看看怎么运作',
   h1: '交出脚本和预算，拿回最好的模型。',
   sub: 'AI 代理规划每次运行，在 GPU 启动前报价，到预算上限就停，只留下通过你测试的结果。',
@@ -486,6 +490,9 @@ const EN = {};
 document.querySelectorAll('[data-i]').forEach((el) => { if (!(el.dataset.i in EN)) EN[el.dataset.i] = el.innerText; });
 let lang = 'en';
 try { if (localStorage.getItem('mp-lang') === 'zh') lang = 'zh'; } catch (e) {}
+
+// Sign in goes to the local /login page in the preview server, and to the workspace artifact on claude.ai.
+if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) document.getElementById('signin').href = 'https://claude.ai/artifact/ChByxyYo4R8HCXDB9fYPuq';
 
 // ---- estimator ----
 const RATE = { H100: 3.95, H200: 4.54, A100: 2.50, L40S: 1.95, L4: 0.80 };
