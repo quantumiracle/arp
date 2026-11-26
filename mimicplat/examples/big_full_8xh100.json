@@ -1,0 +1,1 @@
+{"name": "big-full-h100", "data": "movens_full/packs", "model": "big", "gpu": "H100", "gpus": 8, "iterations": 5000}

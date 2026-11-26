@@ -1,0 +1,1 @@
+{"name": "lafan1-small", "data": "lafan1", "model": "small", "gpu": "H100", "gpus": 1, "iterations": 3000, "evals": ["lafan1"]}

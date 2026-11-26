@@ -1,0 +1,224 @@
+"""mimicplat command line (needs the deployed app: `modal deploy mimicplat/modal_plat.py`).
+
+  python -m mimicplat.cli estimate  spec.json            # quote from measured history
+  python -m mimicplat.cli calibrate spec.json --wait     # ~100 iterations on the target hardware, then a tight quote
+  python -m mimicplat.cli launch    spec.json            # quote, confirm, run under the budget cap
+  python -m mimicplat.cli status    [RUN]                # live state of one run, or all
+  python -m mimicplat.cli stop      RUN
+  python -m mimicplat.cli eval      RUN --ckpt ckpt_0001000.pt --data lafan1
+  python -m mimicplat.cli approvals                      # spend the agent has asked for (mimicplat.mcp_server)
+  python -m mimicplat.cli approve   ID [--reject]
+  python -m mimicplat.cli dashboard --out docs/dashboard_snapshot.html
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import functools
+import io
+import json
+import sys
+import time
+from dataclasses import asdict, replace
+
+import modal
+
+from mimicplat.estimate import quote
+from mimicplat.prices import EVAL_GPU
+from mimicplat.spec import Spec
+
+VOL = "supermimic-vol"
+APP = "mimicplat"
+P = "platform"
+
+
+@functools.cache
+def _vol():
+  return modal.Volume.from_name(VOL)
+
+
+def _read_many(paths: list[str]) -> list:
+  """Volume reads are network round trips (~2 s each); do them concurrently."""
+  with concurrent.futures.ThreadPoolExecutor(16) as ex:
+    return list(ex.map(_read_json, paths))
+
+
+def _read_json(path: str, default=None):
+  try:
+    return json.loads(b"".join(_vol().read_file(path)))
+  except Exception:
+    return default
+
+
+def _write_json(path: str, obj):
+  with _vol().batch_upload(force=True) as b:
+    b.put_file(io.BytesIO(json.dumps(obj, indent=1).encode()), path)
+
+
+def _list(path: str) -> list[str]:
+  try:
+    return [e.path for e in _vol().listdir(path)]
+  except Exception:
+    return []
+
+
+def _history():
+  return _read_json(f"{P}/history.json", [])
+
+
+def _print_quote(spec: Spec, q):
+  print(f"\n{spec.name}: {spec.model} model on {spec.gpus}x{spec.gpu}, {spec.envs_per_gpu} envs/GPU, "
+        f"{spec.iterations:,} iterations, data/{spec.data}")
+  print(f"  basis       {q.basis} (confidence {q.confidence})")
+  print(f"  speed       {q.s_per_it} s/it, compile ~{q.compile_min} min")
+  print(f"  time        {q.train_hours_p50} h (P50) .. {q.train_hours_p90} h (P90), {q.gpu_hours_p50} GPU-h")
+  print(f"  cost        ${q.total_usd_p50} (P50) .. ${q.total_usd_p90} (P90)  [training ${q.train_usd_p50}-{q.train_usd_p90}"
+        f" + evals ${q.eval_usd}]")
+  print(f"  budget cap  ${q.budget_usd} (the run stops there)")
+  print(f"  memory      ~{q.mem_gb} GB per GPU of {q.gpu_mem_gb} GB: {'fits' if q.fits else 'DOES NOT FIT'}")
+  for a in q.advice:
+    print(f"  ! {a}")
+
+
+def _spawn_train(spec: Spec, run_id: str, mode: str, budget: float):
+  gpu = spec.gpu if spec.gpus == 1 else f"{spec.gpu}:{spec.gpus}"
+  fn = modal.Function.from_name(APP, "run_job").with_options(gpu=gpu, memory=min(262144, 65536 * spec.gpus))
+  return fn.spawn(spec.to_json(), run_id, mode=mode, budget_usd=budget)
+
+
+def cmd_estimate(a):
+  spec = Spec.load(a.spec)
+  _print_quote(spec, quote(spec, _history()))
+
+
+def cmd_calibrate(a):
+  spec = Spec.load(a.spec)
+  cal = replace(spec, iterations=a.iterations, evals=[], init_from="", init_policy="")
+  q = quote(cal, _history())
+  run_id = f"cal-{spec.name}-{time.strftime('%m%d-%H%M%S')}"
+  budget = round(max(5.0, q.train_usd_p90 * 1.5), 2)
+  call = _spawn_train(cal, run_id, "calibrate", budget)
+  _write_json(f"{P}/registry/{run_id}.json", dict(run_id=run_id, mode="calibrate", spec=asdict(cal), quote=asdict(q),
+                                                  call_id=call.object_id, created=time.time()))
+  print(f"calibration {run_id} started ({a.iterations} iterations, cap ${budget})")
+  if a.wait:
+    st = _wait(run_id)
+    if st and st.get("measured"):
+      print(f"measured: {st['measured']['s_per_it']} s/it, compile {st['measured']['compile_s']} s, "
+            f"{st['measured']['mem_gb']} GB; calibration cost ${st['cost_usd']}")
+      _print_quote(spec, quote(spec, _history()))
+
+
+def cmd_launch(a):
+  spec = Spec.load(a.spec)
+  q = quote(spec, _history())
+  _print_quote(spec, q)
+  if not q.fits and not a.force:
+    sys.exit("\nnot launched: the quote says it will not fit in GPU memory (use --force to try anyway)")
+  if not a.yes and input(f"\nlaunch for up to ${q.budget_usd}? [y/N] ").strip().lower() != "y":
+    sys.exit("not launched")
+  run_id = f"{spec.name}-{time.strftime('%m%d-%H%M%S')}"
+  call = _spawn_train(spec, run_id, "train", q.budget_usd)
+  _write_json(f"{P}/registry/{run_id}.json", dict(run_id=run_id, mode="train", spec=asdict(spec), quote=asdict(q),
+                                                  call_id=call.object_id, created=time.time()))
+  print(f"launched {run_id} (call {call.object_id})")
+  if a.wait:
+    st = _wait(run_id)
+    if st and st.get("state") == "done":
+      for e in spec.evals:
+        _spawn_eval(run_id, st["checkpoints"][-1], e)
+
+
+def _spawn_eval(run_id, ckpt, data):
+  call = modal.Function.from_name(APP, "eval_job").spawn(run_id, ckpt, data)
+  print(f"eval of {run_id}/{ckpt} on {data} started on {EVAL_GPU} (call {call.object_id})")
+  return call
+
+
+def _wait(run_id, every=60):
+  while True:
+    st = _read_json(f"{P}/status/{run_id}.json")
+    if st:
+      print(f"  {time.strftime('%H:%M')} {st['state']:<15} it {st.get('it', 0):>6,}  ${st.get('cost_usd', 0):.2f}"
+            + (f"  projected ${st['projected_usd']}" if st.get("projected_usd") else ""), flush=True)
+      if st["state"] not in ("starting", "compiling", "running"):
+        return st
+    time.sleep(every)
+
+
+def cmd_status(a):
+  ids = [a.run] if a.run else sorted(p.split("/")[-1][:-5] for p in _list(f"{P}/registry"))
+  got = _read_many([f"{P}/registry/{r}.json" for r in ids] + [f"{P}/status/{r}.json" for r in ids])
+  print(f"{'run':<38} {'state':<15} {'it':>7} {'cost':>8} {'quote P50':>10} {'budget':>8}  note")
+  for i, rid in enumerate(ids):
+    reg, st = got[i] or {}, got[len(ids) + i] or {}
+    q = reg.get("quote", {})
+    note = st.get("reason") or (f"ETA {st['eta_h']:.2f} h, projected ${st['projected_usd']}" if st.get("eta_h") else "")
+    print(f"{rid:<38} {st.get('state', 'queued'):<15} {st.get('it', 0):>7,} {st.get('cost_usd', 0):>8.2f} "
+          f"{q.get('total_usd_p50', 0):>10.2f} {q.get('budget_usd', 0):>8.2f}  {note}")
+
+
+def cmd_stop(a):
+  modal.Dict.from_name("mimicplat-control", create_if_missing=True)[a.run] = "stop"
+  print(f"stop requested for {a.run}; the supervisor stops it within ~30 s")
+
+
+def cmd_eval(a):
+  _spawn_eval(a.run, a.ckpt, a.data)
+
+
+def cmd_approvals(a):
+  from mimicplat import approvals
+  for r in approvals.pending():
+    s, q = r["spec"], r["quote"]
+    print(f"{r['id']}  {s['name']}: {s['model']} on {s['gpus']}x{s['gpu']}, {s['iterations']:,} it, data/{s['data']}")
+    print(f"  cost ${q['total_usd_p50']}..{q['total_usd_p90']}, cap ${r['cap_usd']}\n  why: {r['reason']}\n  keep if: {r['keep_if']}")
+
+
+def cmd_approve(a):
+  from mimicplat import approvals
+  r = approvals.get(a.id)
+  if r is None:
+    sys.exit(f"no approval {a.id}")
+  s = r["spec"]
+  print(f"{a.id}  {s['name']}: {s['model']} on {s['gpus']}x{s['gpu']}, {s['iterations']:,} it, cap ${r['cap_usd']}\n  why: {r['reason']}")
+  if not a.reject and not a.yes and input(f"approve spending up to ${r['cap_usd']}? [y/N] ").strip().lower() != "y":
+    sys.exit("not approved")
+  r = approvals.decide(a.id, approve=not a.reject)
+  print(f"{a.id} {r['state']}")
+
+
+def cmd_dashboard(a):
+  from mimicplat.dashboard import build
+  with concurrent.futures.ThreadPoolExecutor(3) as ex:
+    reg_p, st_p, ev_p = ex.map(_list, [f"{P}/registry", f"{P}/status", f"{P}/evals"])
+  regs, sts, evals = _read_many(reg_p), _read_many(st_p), _read_many(ev_p)
+  sts = {s["run_id"]: s for s in sts if s}
+  evals = [e for e in evals if e]
+  open(a.out, "w").write(build([r for r in regs if r], sts, evals, _history()))
+  print("wrote", a.out)
+
+
+def main():
+  ap = argparse.ArgumentParser(prog="mimicplat")
+  sub = ap.add_subparsers(required=True)
+  s = sub.add_parser("estimate"); s.add_argument("spec"); s.set_defaults(f=cmd_estimate)
+  s = sub.add_parser("calibrate"); s.add_argument("spec"); s.add_argument("--iterations", type=int, default=150)
+  s.add_argument("--wait", action="store_true"); s.set_defaults(f=cmd_calibrate)
+  s = sub.add_parser("launch"); s.add_argument("spec"); s.add_argument("--yes", action="store_true")
+  s.add_argument("--force", action="store_true"); s.add_argument("--wait", action="store_true"); s.set_defaults(f=cmd_launch)
+  s = sub.add_parser("status"); s.add_argument("run", nargs="?"); s.set_defaults(f=cmd_status)
+  s = sub.add_parser("stop"); s.add_argument("run"); s.set_defaults(f=cmd_stop)
+  s = sub.add_parser("eval"); s.add_argument("run"); s.add_argument("--ckpt", required=True); s.add_argument("--data", required=True)
+  s.set_defaults(f=cmd_eval)
+  s = sub.add_parser("approvals"); s.set_defaults(f=cmd_approvals)
+  s = sub.add_parser("approve"); s.add_argument("id"); s.add_argument("--reject", action="store_true")
+  s.add_argument("--yes", action="store_true"); s.set_defaults(f=cmd_approve)
+  s = sub.add_parser("dashboard"); s.add_argument("--out", default="docs/dashboard_snapshot.html"); s.set_defaults(f=cmd_dashboard)
+  a = ap.parse_args()
+  a.f(a)
+
+
+if __name__ == "__main__":
+  main()

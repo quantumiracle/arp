@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "mimicplat": {
+      "command": ".venv/bin/python",
+      "args": ["-m", "mimicplat.mcp_server"]
+    }
+  }
+}

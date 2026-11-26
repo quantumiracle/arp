@@ -1,0 +1,5 @@
+{"name": "small-full", "data": "movens_full/packs", "model": "small", "gpu": "H200", "gpus": 8, "iterations": 5000,
+ "init_from": "/vol/runs/movens100/full_0018896.pt",
+ "extra": {"pi_lr_mult": 0.25, "lr_decay_ret": 0.0, "lr_decay_by": 0, "pi_freeze_iters": 300, "pi_warmup_iters": 500,
+           "lr_decay_iters": 5000, "lr_final": 0.1, "weight_decay": 0.05},
+ "evals": ["lafan1", "twist/amass9h"]}

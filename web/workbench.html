@@ -1,0 +1,238 @@
+<title>mimicplat 研究工作台</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: an operator console. Top strip = money and pending decisions; tabs = lineage, proposals, run detail, budget. */
+:root {
+  --bg: #f3f5f6; --surface: #ffffff; --ink: #15202a; --muted: #56656f; --line: #d6dee3; --grid: #e7ecef;
+  --accent: #0f6f78; --accent-soft: #e3f1f2; --on-accent: #ffffff;
+  --good: #1b7a4a; --warn: #9a5b00; --bad: #b3261e; --info: #2a6fc9; --ret: #b03a78; --track: #e3e9ed;
+  --sans: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1418; --surface: #161f26; --ink: #e4ebf0; --muted: #98a7b2; --line: #2a3742; --grid: #222d36;
+  --accent: #4fc2c9; --accent-soft: #173238; --on-accent: #0e1418;
+  --good: #52c48d; --warn: #e0a34a; --bad: #f07b6c; --info: #6aa6f0; --ret: #e57ab4; --track: #25313b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1418; --surface: #161f26; --ink: #e4ebf0; --muted: #98a7b2; --line: #2a3742; --grid: #222d36;
+  --accent: #4fc2c9; --accent-soft: #173238; --on-accent: #0e1418;
+  --good: #52c48d; --warn: #e0a34a; --bad: #f07b6c; --info: #6aa6f0; --ret: #e57ab4; --track: #25313b; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1360px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 16px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1 { font-size: 22px; font-weight: 600; } h2 { font-size: 16px; font-weight: 600; } h3 { font-size: 15px; font-weight: 600; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--accent); }
+.muted { color: var(--muted); } .small { font-size: 12px; } .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; align-items: flex-end; }
+.kpis { display: flex; flex-wrap: wrap; gap: 8px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; min-width: 118px; }
+.kpi .v { font-family: var(--mono); font-size: 18px; } .kpi .l { font-size: 12px; color: var(--muted); }
+.kpi.alert .v { color: var(--bad); }
+nav { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
+nav button { font: inherit; padding: 10px 14px; min-height: 44px; border: 0; background: none; color: var(--muted);
+  border-bottom: 2px solid transparent; cursor: pointer; }
+nav button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.cols { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.main { flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.side { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+/* lineage */
+.node { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; min-height: 52px; border: 1px solid transparent;
+  border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.node:hover { background: var(--bg); } .node[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.node .elbow { flex: 0 0 auto; color: var(--muted); font-family: var(--mono); text-align: right; }
+.node .t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.node .m { font-family: var(--mono); font-size: 12px; text-align: right; white-space: nowrap; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted);
+  margin-left: 6px; white-space: nowrap; font-weight: 400; }
+.pill.good { border-color: var(--good); color: var(--good); } .pill.bad { border-color: var(--bad); color: var(--bad); }
+.pill.pending { border-color: var(--bad); color: var(--bad); } .pill.info { border-color: var(--info); color: var(--info); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stat { background: var(--bg); border-radius: 6px; padding: 8px; } .stat .v { font-family: var(--mono); font-size: 16px; }
+.btn { font: inherit; padding: 8px 14px; min-height: 40px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* proposals */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.card { display: flex; flex-direction: column; gap: 8px; }
+.card .head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+/* charts */
+svg.chart { width: 100%; height: auto; display: block; }
+svg.chart .gl { stroke: var(--grid); } svg.chart .tk { fill: var(--muted); font-size: 11px; font-family: var(--mono); }
+.event { border-top: 1px solid var(--grid); padding-top: 8px; display: flex; flex-direction: column; gap: 2px; }
+/* budget */
+.bar-row { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr) 64px; gap: 10px; align-items: center; font-size: 13px; }
+.bar-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 12px; background: var(--track); border-radius: 0 4px 4px 0; position: relative; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 0 4px 4px 0; }
+.bar i.waste { background: var(--bad); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+@media (max-width: 560px) { .bar-row { grid-template-columns: minmax(0, 1fr) 64px; } .bar-row .bar { grid-column: 1 / -1; grid-row: 2; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+<header>
+  <div><div class="eyebrow">MIMICPLAT · 项目：G1 动作跟踪器</div><h1>研究工作台</h1></div>
+  <div class="kpis" id="kpis"></div>
+</header>
+<nav role="tablist" aria-label="视图" id="tabs"></nav>
+<main id="view"></main>
+<p class="small muted">原型：数据来自本周的真实实验（花费为约数）；提案由本周结论整理，审批按钮只改变页面状态，不会真的启动任务。</p>
+</div>
+
+<script>
+const CURVES = {"full1":{"it":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200,1250,1300,1350,1400,1450,1500,1550,1600,1650,1700,1750,1800,1850,1900,1950,2000,2050,2100,2150,2200,2250,2300,2350,2400,2450,2500,2550,2600,2650,2700,2750,2800,2850,2900],"ret":[0.634,0.634,0.609,0.467,0.479,0.525,0.508,0.528,0.559,0.559,0.574,0.533,0.509,0.48,0.478,0.453,0.351,0.307,0.329,0.394,0.462,0.481,0.493,0.373,0.393,0.395,0.375,0.412,0.387,0.394,0.412,0.399,0.343,0.307,0.294,0.326,0.306,0.271,0.28,0.168,0.672,0.605,0.61,0.421,0.328,0.101,0.13,-0.069,0.163,0.171,0.172,0.18,0.178,0.149,0.143,0.169,0.186,0.199],"critic":[0.0139,0.0109,0.0094,0.0101,0.0114,0.0111,0.0115,0.0111,0.0119,0.0121,0.0125,0.0131,0.0124,0.0122,0.0127,0.0125,0.0126,0.0126,0.013,0.0128,0.0129,0.0143,0.0157,0.0151,0.0172,0.0183,0.0203,0.0212,0.0218,0.0218,0.0222,0.0221,0.0228,0.0228,0.0238,0.0229,0.0235,0.023,0.1,0.083,0.0139,0.017,0.0155,0.0177,0.0223,0.0689,0.0674,0.066,0.0672,0.0667,0.0661,0.0671,0.0656,0.0694,0.0648,0.1,0.0661,0.0651],"imag":[0.929,0.931,0.929,0.925,0.918,0.915,0.913,0.911,0.907,0.903,0.9,0.899,0.9,0.901,0.901,0.901,0.901,0.9,0.899,0.898,0.897,0.895,0.892,0.889,0.884,0.878,0.873,0.868,0.863,0.858,0.855,0.853,0.852,0.849,0.848,0.847,0.846,0.846,-1,0.842,0.929,0.926,0.919,0.913,0.902,0.826,0.823,0.821,0.819,0.818,0.817,0.816,0.816,0.815,0.816,-1,0.815,0.816]},"small2":{"it":[50,250,450,650,850,1050,1250,1450,1650,1850,2050,2250,2450,2650,2850,3050,3250,3450,3650,3850,4050,4250,4450,4650,4850,5050,5250,5450,5650,5850,6050,6250,6450,6650,6850,7050,7250,7450,7650,7850],"ret":[0.67,0.486,0.458,0.438,0.156,0.008,-0.026,-0.083,-0.125,-0.229,-0.2,-0.232,-0.249,-0.316,-0.337,-0.335,-0.336,-0.35,-0.332,-0.352,-0.391,-0.378,-0.401,-0.411,-0.41,0.685,0.539,0.297,0.184,-0.067,-0.183,-0.217,-0.439,-0.418,-0.464,-0.401,-0.517,-0.525,-0.469,-0.496],"critic":[0.0157,0.0168,0.0182,0.0183,0.0173,0.0173,0.023,0.0247,0.0248,0.0257,0.0267,0.0275,0.0264,0.0256,0.0258,0.0262,0.0261,0.0258,0.0261,0.0262,0.0267,0.0269,0.0258,0.0257,0.0255,0.0064,0.0074,0.0097,0.0127,0.015,0.0173,0.0196,0.0212,0.0223,0.0241,0.0249,0.0244,0.0242,0.0245,0.0248],"imag":[0.929,0.919,0.907,0.895,-1,0.878,0.861,0.839,0.833,0.831,0.829,0.827,0.827,0.827,0.827,0.828,0.831,0.83,0.831,0.831,0.831,0.832,0.834,0.835,0.836,0.935,0.912,0.891,0.871,0.861,0.852,0.844,0.838,0.833,0.831,0.831,0.832,0.834,0.835,0.836]},"big":{"it":[50,100,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900,950,1000,1050,1100,1150,1200,1250,1300,1350,1400,1450,1500,1550,1600,1650,1700,1750,1800,1850,1900,1950,2000,2050,2100,2150,2200,2250,2300,2350,2400,2450,2500,2550,2600,2650,2700,2750,2800,2850,2900,2950,3000,3050,3100,3150,3200,3250,3300,3350,3400,3450,3500,3550,3600,3650,3700,3750,3800,3850,3900,3950],"ret":[0.408,0.261,0.154,0.03,0.051,0.1,0.022,-0.037,-0.044,-0.072,-0.051,-0.053,-0.065,-0.14,-0.229,-0.196,-0.224,-0.237,-0.497,-0.562,-0.487,-0.426,-0.399,-0.405,-0.451,-0.466,-0.473,-0.444,-0.43,-0.438,-0.48,-0.45,-0.514,-0.619,-0.576,-0.663,-0.743,-0.916,-0.999,-1.006,-0.998,-1.021,-1.022,-1.086,-1.077,-1.131,-1.187,-1.099,-1.136,-1.174,-1.186,-1.124,-1.136,-1.211,-1.196,-1.236,-1.378,-1.412,-1.381,-1.39,-1.275,-1.396,-1.414,-1.374,-1.398,-1.439,-1.434,-1.467,-1.406,-1.42,-1.429,-1.365,-1.45,-1.403,-1.61,-1.502,-1.444,-1.517,-1.492],"critic":[0.0096,0.0066,0.0065,0.0072,0.0078,0.0088,0.0082,0.0082,0.0088,0.0092,0.0098,0.0096,0.0092,0.0095,0.0096,0.0104,0.01,0.0097,0.0102,0.0097,0.0101,0.0106,0.0124,0.0126,0.0137,0.0145,0.0152,0.0162,0.0169,0.0169,0.0171,0.0178,0.0183,0.0179,0.0177,0.019,0.0172,0.0176,0.0165,0.0181,0.0168,0.017,0.0178,0.0169,0.0178,0.0176,0.0187,0.0179,0.0184,0.0175,0.0189,0.0176,0.018,0.0187,0.0179,0.0169,0.0164,0.017,0.0164,0.0158,0.0161,0.0172,0.016,0.0159,0.0154,0.0156,0.0145,0.0147,0.0157,0.0145,0.0148,0.0151,0.0152,0.0143,0.0138,0.0142,0.0147,0.016,0.0141],"imag":[0.924,0.931,0.927,0.92,0.912,0.908,0.904,0.899,0.892,0.885,0.88,0.873,0.872,0.873,0.872,0.871,0.873,0.873,0.872,0.872,0.873,0.872,0.87,0.865,0.86,0.855,0.85,0.842,0.836,0.834,0.833,0.832,0.83,0.831,0.831,0.832,0.832,0.829,0.833,0.833,0.833,0.833,0.833,0.834,0.834,0.833,0.834,0.832,0.832,0.834,0.832,0.834,0.834,0.832,0.834,0.834,0.834,0.836,0.837,0.838,0.838,0.836,0.837,0.84,0.841,0.841,0.841,0.841,0.84,0.839,0.842,0.838,0.841,0.842,0.843,0.843,0.843,0.843,0.844]}};
+const BUDGET = 600;
+const S = { tab: 'lineage', sel: 'small2', run: 'small2', dec: {} };
+try { const t = location.hash.slice(1); if (['lineage', 'proposals', 'run', 'budget'].includes(t)) S.tab = t; } catch (e) {}
+
+const NODES = [
+  { id: 'm40', p: null, d: 0, title: 'movens40', sub: '小模型 · 40 条 · 1×H100 · 0.53 h', amass: '—', lafan: '—', cost: '$2', note: '只学 7 分钟数据就能跟好同分布片段，但跨分布几乎全摔：要加数据。' },
+  { id: 'm100', p: null, d: 0, title: 'movens100', sub: '小模型 8.9M · 100 h · 1×H100 · 18,896 次', amass: '92.2%', lafan: '6/40', cost: '$12', note: '100 小时数据的基线；后面所有小模型实验都从它的最终检查点出发。' },
+  { id: 'smoke', p: 'm100', d: 1, title: '全量冒烟测试', sub: '小模型 · 全量 · 8×H100', amass: '—', lafan: '—', cost: '$50', badge: ['失败', 'bad'], note: '每卡约 200 h 动作库 + 4,096 环境需要 88 GB，H100 放不下，空转 80 分钟。平台的显存预检现在会提前拦下。' },
+  { id: 'full1', p: 'm100', d: 1, title: 'movens_full', sub: '小模型 · 全量 1,592 h · 8×H200 · 学习率 4e-4', amass: '—', lafan: '16/40', cost: '$30', badge: ['停止', 'bad'], run: 'full1', note: '第 1,950 / 2,200 / 2,800 次想象奖励爆炸，critic 被带偏后停掉；由此加入奖励截断和数据过滤。' },
+  { id: 'small2', p: 'm100', d: 1, title: 'movens_full_small2', sub: '小模型 · 全量 · 冻结 300 + 预热 · 策略 1e-4 · 5,000 次', amass: '96.2%', lafan: '25/40', cost: '$40', badge: ['已发布 PinTracker-S', 'good'], run: 'small2', note: '数据扩到 1,592 h 后追平 10 倍大的模型，跟到底比例超过 SONIC；约第 5,000 次到顶。' },
+  { id: 'small2b', p: 'small2', d: 2, title: '续训到 8,000 次', sub: '同上 · 余弦终点改到 8,000', amass: '95.8%', lafan: '23/40', cost: '$41', badge: ['无提升', ''], run: 'small2', note: '6k / 7k / 8k 次都在波动范围内，确认第 5,000 次到顶；其中 $10 浪费在守护脚本误停。' },
+  { id: 'big100', p: null, d: 0, title: 'movens100_big', sub: '大模型 90M · 100 h · 8×H100 · 18,850 次', amass: '93.7%', lafan: '19/40', cost: '$133', note: '最好的是第 9,200 次；约 12k 次以后退化。加宽模型的收益远小于加数据。' },
+  { id: 'big', p: 'big100', d: 1, title: 'movens_full_big', sub: '大模型 · 全量 · 8×H200 · 学习率 4e-4', amass: '—', lafan: '25/40', cost: '$45', badge: ['停止', 'bad'], run: 'big', note: 'LAFAN1 在第 1k / 2k 次 25/40，第 3k 次掉到 20/40 后停掉；训练回报很早变负，后来证明是课程效应。' },
+  { id: 'big2', p: 'big', d: 2, title: 'movens_full_big2', sub: '大模型 · 从上一行第 2,000 次 · 冻结 + 1e-4 · 1,000 次', amass: '95.8%', lafan: '24/40', cost: '$30', badge: ['已发布 PinTracker-L', 'good'], note: '先冻结策略再预热，保住了水平；之后一次仿真 NaN 崩溃，促成了非有限值保护。' },
+];
+const PROPS = [
+  { id: 'distill', title: '用 SONIC 蒸馏 + 强化学习微调（小模型）', hypo: '先模仿 SONIC 的动作学到更准的姿态，再用强化学习找回不摔倒的能力。', q: [80, 110], cap: 130, conf: '中（数据提取是新流程）', mem: '放得下（H200）', ev: 'SONIC 的 MPJPE 29 mm，PinTracker-S 36 mm；跟到底比例我们更高（96.2% 对 92.2%）。', crit: 'AMASS MPJPE 降到 32 mm 以下，跟到底保持 ≥ 96%。' },
+  { id: 'holdout', title: '几百条更难的 Movens 留出集', hypo: '现在每组只有 5–40 条，差一条就差 2–20 个百分点，需要更可靠的测量。', q: [3, 5], cap: 8, conf: '高（只做推理）', mem: '放得下（L4）', ev: 'Movens 留出集 10 条所有策略都是 10/10，区分不出好坏。', crit: '能稳定区分 PinTracker-S、L 和 SONIC（差异超过评测波动）。' },
+  { id: 'deep', title: '解码器加深到 6–7 层（SONIC 式）', hypo: '同样参数量，加深比加宽更有效；编码器保持不变。', q: [45, 95], cap: 120, conf: '低（新配置，先校准约 $1）', mem: '预计放得下（H200）', ev: 'SONIC 发布版是 7 层解码器、无 LayerNorm；我们加宽 10 倍收益有限。', crit: 'LAFAN1 ≥ 26/40 或 MPJPE 明显下降。' },
+  { id: 'sonic2', title: '补跑 SONIC 在 AMASS 第 2 分片', hypo: '让 SONIC 对比覆盖全部 1,602 条，而不是 1,202 条。', q: [2, 4], cap: 6, conf: '中（上次这个分片超时）', mem: '放得下（L4，32 GB 内存）', ev: '其余 3 片都在 1 小时内跑完。', crit: '得到全部 1,602 条的 SONIC 结果。' },
+];
+const RUNS = {
+  full1: { title: 'movens_full（小模型，修复前）', sub: '全量 · 8×H200 · 学习率 4e-4 · 约第 3,000 次停止', max: 3000, laf: [[2900, 16]],
+    marks: [[1950, 'bad', '爆炸', '想象奖励 −4.7×10⁶，critic 损失 1.7×10¹⁷，归一化统计被污染'], [2050, 'info', '重启', '容器重启，从第 2,000 次的检查点恢复'], [2800, 'bad', '爆炸', '再次爆炸（−1.7×10⁴）；停止运行，加入截断和过滤']] },
+  small2: { title: 'movens_full_small2（PinTracker-S）', sub: '全量 · 8×H200 · 冻结 300 + 预热 500 · 策略 1e-4', max: 8000, laf: [[0, 6], [1000, 11], [2000, 19], [3000, 22], [5000, 25], [6000, 23], [7000, 23], [8000, 23]],
+    marks: [[850, 'warn', '已过滤', '想象奖励越界，这批轨迹被丢弃，critic 未受影响'], [5000, 'good', '最好', 'LAFAN1 25/40、AMASS 96.2%，发布为 PinTracker-S'], [5050, 'info', '续训', '学习率回升，训练回报跳变；之后没有提升']] },
+  big: { title: 'movens_full_big（大模型）', sub: '全量 · 8×H200 · 学习率 4e-4 · 停在第 3,950 次', max: 4000, laf: [[0, 19], [1000, 25], [2000, 25], [3000, 20]],
+    marks: [[200, 'warn', '课程效应', '训练回报 0.41 → 0.03；冻结实验证明不是策略在变差'], [3000, 'bad', '回落', 'LAFAN1 25 → 20，建议停止；从第 2,000 次改用冻结 + 1e-4 重开']] },
+};
+const COST = [['movens40', 2], ['movens100', 12], ['movens100_big（含续跑）', 133], ['SONIC 基线评测', 10], ['全量冒烟测试（显存不足卡死）', 50, 1], ['movens_full（奖励爆炸后停止）', 30], ['小模型重开（编译中停止）', 5, 1], ['movens_full_big', 45], ['movens_full_big2', 30], ['movens_full_small2', 40], ['续训 5k→8k（含误停 $10）', 41], ['各检查点评测（L4）', 15], ['平台测试', 2.5]];
+const EFF = [['小模型 + 全量数据（PinTracker-S）', '+4.0 点，累计 $40', 10, 'good'], ['大模型 + 全量数据（PinTracker-L）', '+3.6 点，累计 $208', 58, ''], ['只加宽模型（100 h 数据）', '+1.5 点，累计 $133', 89, 'bad']];
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const spent = COST.reduce((a, c) => a + c[1], 0);
+
+function kpis() {
+  const committed = PROPS.filter((p) => S.dec[p.id] === 'approved').reduce((a, p) => a + p.q[1], 0);
+  const pending = PROPS.filter((p) => !S.dec[p.id]).length;
+  document.getElementById('kpis').innerHTML =
+    `<div class="kpi"><div class="v">$${spent.toFixed(0)}</div><div class="l">已花费（约）</div></div>` +
+    `<div class="kpi"><div class="v">$${committed}</div><div class="l">已批准待执行</div></div>` +
+    `<div class="kpi"><div class="v">$${(BUDGET - spent - committed).toFixed(0)}</div><div class="l">剩余（预算 $${BUDGET}）</div></div>` +
+    `<div class="kpi ${pending ? 'alert' : ''}"><div class="v">${pending}</div><div class="l">待你审批的提案</div></div>`;
+}
+function tabs() {
+  const T = [['lineage', '实验谱系'], ['proposals', '提案审批'], ['run', '实验详情'], ['budget', '预算与花费']];
+  document.getElementById('tabs').innerHTML = T.map(([k, l]) =>
+    `<button type="button" role="tab" id="tab-${k}" aria-selected="${S.tab === k}" data-tab="${k}">${l}</button>`).join('');
+}
+function lineage() {
+  const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
+  const n = byId[S.sel] || NODES[4];
+  const rows = NODES.map((x) => `<button type="button" class="node" aria-pressed="${S.sel === x.id}" data-node="${x.id}">
+    <span class="elbow" style="width:${x.d * 26 + 6}px" aria-hidden="true">${x.d ? '└' : ''}</span>
+    <span class="t"><span><b style="font-weight:500">${esc(x.title)}</b>${x.badge ? `<span class="pill ${x.badge[1]}">${esc(x.badge[0])}</span>` : ''}</span>
+    <span class="small muted">${esc(x.sub)}</span></span>
+    <span class="m">AMASS ${x.amass}<br>LAFAN1 ${x.lafan}<br><span class="muted">${x.cost}</span></span></button>`).join('');
+  return `<div class="cols"><section class="panel main" style="padding:14px 16px">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><h2>实验谱系</h2><span class="small muted">每个节点从上一级的检查点接着训 · 点击查看</span></div>
+    <div style="display:flex;flex-direction:column;gap:2px">${rows}</div></section>
+    <aside class="panel side"><div class="eyebrow">节点详情</div><h3 style="font-size:18px">${esc(n.title)}</h3>
+    <div class="small muted">${esc(n.sub)}</div>
+    <div class="stats"><div class="stat"><div class="v">${n.amass}</div><div class="small muted">AMASS 跟到底</div></div>
+    <div class="stat"><div class="v">${n.lafan}</div><div class="small muted">LAFAN1 跟到底</div></div>
+    <div class="stat"><div class="v">${n.cost}</div><div class="small muted">花费</div></div></div>
+    <div>${esc(n.note)}</div><div class="small muted">起点：${n.p ? esc(byId[n.p].title) : '从头训练'}</div>
+    ${n.run ? `<button type="button" class="btn primary" style="align-self:flex-start" data-openrun="${n.run}">查看曲线和事件</button>` : ''}</aside></div>`;
+}
+function proposals() {
+  return `<p class="muted" style="margin:0 0 12px">代理根据已有结果提出下一步实验；每条附报价和依据。批准后进入执行队列，并计入顶部的"已批准待执行"。</p><div class="cards">` +
+    PROPS.map((p) => {
+      const d = S.dec[p.id] || 'pending';
+      const pill = d === 'approved' ? ['已批准 · 排队中', 'good'] : d === 'rejected' ? ['已拒绝', ''] : ['待审批', 'pending'];
+      const actions = d === 'pending'
+        ? `<button type="button" class="btn primary" data-dec="${p.id}:approved">批准（上限 $${p.cap}）</button><button type="button" class="btn" data-dec="${p.id}:rejected">拒绝</button>`
+        : `<button type="button" class="btn" data-dec="${p.id}:pending">撤销决定</button>`;
+      return `<article class="panel card"><div class="head"><h3>${esc(p.title)}</h3><span class="pill ${pill[1]}" style="margin:0">${pill[0]}</span></div>
+        <div><b>假设：</b>${esc(p.hypo)}</div>
+        <div class="facts"><span><b>报价</b> <span class="num">$${p.q[0]}–${p.q[1]}</span></span><span><b>置信度</b> ${esc(p.conf)}</span><span><b>显存</b> ${esc(p.mem)}</span></div>
+        <div class="muted"><b style="color:var(--ink)">依据：</b>${esc(p.ev)}</div>
+        <div class="muted"><b style="color:var(--ink)">判定标准：</b>${esc(p.crit)}</div>
+        <div class="row-actions">${actions}</div></article>`;
+    }).join('') + '</div>';
+}
+function chart(R, cur, kind) {
+  const W = 640, H = 176, L = 44, Rr = 10, T = 12, B = 26, pw = W - L - Rr, ph = H - T - B;
+  const X = (it) => L + pw * it / R.max;
+  const spec = { laf: [0, 40, (v) => v.toFixed(0)], ret: [-1.6, 0.8, (v) => v.toFixed(1)], crit: [0, 0.1, (v) => v.toFixed(2)] }[kind];
+  const [lo, hi, fmt] = spec;
+  const Y = (v) => T + ph * (1 - (Math.min(Math.max(v, lo), hi) - lo) / (hi - lo));
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${kind === 'laf' ? 'LAFAN1 跟到底条数' : kind === 'ret' ? '训练回报' : 'critic 损失'}随迭代变化">`;
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v).toFixed(1);
+    s += `<line class="gl" x1="${L}" x2="${W - Rr}" y1="${y}" y2="${y}"/><text class="tk" x="${L - 6}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${fmt(v)}</text>`; }
+  for (let f = 0; f <= 4; f++) { const it = R.max * f / 4;
+    s += `<text class="tk" x="${X(it).toFixed(1)}" y="${H - 8}" text-anchor="${f === 0 ? 'start' : f === 4 ? 'end' : 'middle'}">${Math.round(it).toLocaleString()}</text>`; }
+  if (kind === 'ret') R.marks.forEach(([it, k, short], i) => { const x = X(it).toFixed(1);
+    s += `<line x1="${x}" x2="${x}" y1="${T}" y2="${T + ph}" stroke="var(--${k})" stroke-dasharray="3 3"/><text x="${(+x + 4).toFixed(1)}" y="${T + 12 + 14 * (i % 3)}" fill="var(--${k})" font-size="11">${short}</text>`; });
+  if (kind === 'laf') {
+    s += `<line x1="${L}" x2="${W - Rr}" y1="${Y(25).toFixed(1)}" y2="${Y(25).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
+    s += `<text class="tk" x="${W - Rr - 4}" y="${(Y(25) - 5).toFixed(1)}" text-anchor="end">SONIC 25</text>`;
+    s += `<polyline points="${R.laf.map(([i, v]) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>`;
+    R.laf.forEach(([i, v]) => { s += `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/><text x="${X(i).toFixed(1)}" y="${(Y(v) - 9).toFixed(1)}" fill="var(--ink)" font-size="11" text-anchor="middle">${v}</text>`; });
+  } else {
+    const key = kind === 'ret' ? 'ret' : 'critic';
+    s += `<polyline points="${cur.it.map((i, k) => X(i).toFixed(1) + ',' + Y(cur[key][k]).toFixed(1)).join(' ')}" fill="none" stroke="var(--${kind === 'ret' ? 'ret' : 'info'})" stroke-width="2"/>`;
+    if (kind === 'crit') cur.it.forEach((i, k) => { if (cur.imag[k] < 0) s += `<circle cx="${X(i).toFixed(1)}" cy="${Y(cur.critic[k]).toFixed(1)}" r="5" fill="var(--bad)" stroke="var(--surface)" stroke-width="2"/>`; });
+  }
+  return s + '</svg>';
+}
+function run() {
+  const R = RUNS[S.run], cur = CURVES[S.run];
+  const pills = Object.entries(RUNS).map(([k, r]) => `<button type="button" class="btn ${S.run === k ? 'on' : ''}" data-run="${k}">${esc(r.title)}</button>`).join('');
+  const events = R.marks.map(([it, k, short, text]) => `<div class="event"><div class="num small" style="color:var(--${k})">第 ${it.toLocaleString()} 次 · ${short}</div><div>${esc(text)}</div></div>`).join('');
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">${pills}</div><div class="cols"><div class="main">
+    <div class="panel"><div><b style="font-weight:500">固定测试：LAFAN1 40 条跟到底</b> <span class="small muted">· 挑检查点只看这一张 · 虚线是 SONIC 的 25 条</span></div>${chart(R, cur, 'laf')}</div>
+    <div class="panel"><div><b style="font-weight:500">训练回报</b> <span class="small" style="color:var(--warn)">· 受采样课程影响，不能用来判断好坏</span></div>${chart(R, cur, 'ret')}</div>
+    <div class="panel"><div><b style="font-weight:500">critic 损失</b> <span class="small muted">· 截在 0.1 · 红点是想象奖励越界</span></div>${chart(R, cur, 'crit')}</div>
+    </div><aside class="panel side"><div class="eyebrow">自动检测的事件</div><h3>${esc(R.title)}</h3><div class="small muted">${esc(R.sub)}</div>${events}</aside></div>`;
+}
+function budget() {
+  const max = Math.max(...COST.map((c) => c[1]));
+  const bars = COST.map(([n, u, w]) => `<div class="bar-row"><span class="name" title="${esc(n)}">${esc(n)}</span><span class="bar"><i class="${w ? 'waste' : ''}" style="width:${(100 * u / max).toFixed(1)}%"></i></span><span class="num" style="text-align:right">$${u % 1 ? u.toFixed(1) : u}</span></div>`).join('');
+  const eff = EFF.map(([n, d, v, c]) => `<div class="event" style="flex-direction:row;justify-content:space-between;gap:8px"><span>${esc(n)}<br><span class="small muted">${esc(d)}</span></span><span class="num" style="font-size:16px;white-space:nowrap;${c ? `color:var(--${c})` : ''}">$${v}/点</span></div>`).join('');
+  return `<div class="cols"><section class="panel main" style="gap:6px"><h2>花费明细 <span class="small muted" style="font-weight:400">· 按执行顺序</span></h2>
+    <div class="legend"><span><i class="sw" style="background:var(--accent)"></i>正常花费</span><span><i class="sw" style="background:var(--bad)"></i>故障造成的浪费</span></div>${bars}</section>
+    <aside class="panel side"><h2>每提升 1 个百分点花多少钱</h2><div class="small muted">AMASS 跟到底比例相对 movens100（92.2%）的提升，按整条谱系的累计花费算</div>${eff}
+    <div class="event">结论：加数据比加模型划算约 5–9 倍。</div></aside></div>`;
+}
+function render() {
+  kpis(); tabs();
+  document.getElementById('view').innerHTML = { lineage, proposals, run, budget }[S.tab]();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) S.tab = b.dataset.tab;
+  else if (b.dataset.node) S.sel = b.dataset.node;
+  else if (b.dataset.openrun) { S.tab = 'run'; S.run = b.dataset.openrun; }
+  else if (b.dataset.run) S.run = b.dataset.run;
+  else if (b.dataset.dec) { const [id, v] = b.dataset.dec.split(':'); if (v === 'pending') delete S.dec[id]; else S.dec[id] = v; }
+  else return;
+  render();
+  if (b.dataset.tab) document.getElementById('tab-' + S.tab)?.focus();
+});
+render();
+</script>

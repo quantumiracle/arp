@@ -1,0 +1,58 @@
+# Design notes
+
+## Landing page
+
+Positioning: a general auto-research platform. Robot policy post-training is the first available workload and
+appears as one use case, not the headline.
+
+Section order follows a landing-page copy framework: hero, early proof, problem, mechanism, receipts, use cases,
+estimate, objections, final call. Rules applied:
+
+- The hero is a working example run (approve, watch spend climb under the cap, verdict), labeled as an
+  illustration. No invented customers, logos or testimonials; figures elsewhere come from our own runs.
+- One accent color, one type family with weight contrast, tabular figures only on numbers. No eyebrow labels,
+  no middle-dot meta strings, no grid of identical cards; each layout family appears once.
+- Hero subtext under 20 words; the primary call to action has one label everywhere ("Get my estimate").
+- Quote form: email required, team and notes optional; inline email check on blur.
+
+Open points: the FAQ answers on data storage ("a volume used only by your project") and pricing ("early access
+pays compute at list price") describe intended behavior, not the current prototype.
+
+Skills read for this (third-party, on GitHub):
+
+- anthropics/skills: frontend-design
+- ConardLi/garden-skills: web-design-engineer
+- cloudflare/vibesdk: frontend-design-landing-page, frontend-design-saas
+- vudovn/ag-kit: frontend-design
+- xiaopu-ai/web-design
+- rampstackco/claude-skills: landing-page-copy, content-and-copy, brand-voice
+- alirezarezvani/claude-skills: page-cro, form-cro, copywriting, landing-page-generator
+
+## Claude as the agent layer
+
+Wrap the platform as tools, keep money controls in the platform:
+
+| Tool | Backed by | Notes |
+|---|---|---|
+| `quote(spec)` | `mimicplat.estimate.quote` | price, time, memory check |
+| `submit(spec, approval_token)` | `run_job` | needs a one-time token from the user's approval, bound to a dollar cap |
+| `status(run_id)`, `stop(run_id)` | status files, `mimicplat-control` Dict | live spend, manual stop |
+| `evaluate(run_id, ckpt)` | `eval_job` | fixed test |
+| `history()` | `platform/history.json` | past runs for planning |
+
+The supervisor in the Modal job enforces the cap, stalls and NaN stops whatever the agent does.
+
+Status (2026-11-26): option 1 is built as a local stdio server (`mimicplat/mcp_server.py`, `.mcp.json`) with
+approvals in `mimicplat/approvals.py`. Tested over MCP without spending: tool listing, quote, approval request,
+and `submit` refusing a pending approval. Not yet run end to end on a real job; the smoke spec `mimicplat/examples/mcp_smoke.json` (300 iterations on
+1×H100, cap $1.50) is ready for that.
+
+Delivery options, in order:
+
+1. Remote MCP server plus a skill with the research-loop rules: works in Claude Code, Claude Desktop and claude.ai
+   connectors; users bring their own Claude plan, we bill GPU time.
+2. Hosted agent on Claude Managed Agents (beta): same tools over MCP, `always_ask` permission on `submit`,
+   a session budget for model spend, scheduled deployments for overnight loops, outcomes for "iterate until the
+   eval passes", Modal credentials in a vault.
+3. Own loop with the Claude API tool runner (approval hooks per turn), or the Claude Agent SDK when the agent must
+   edit the user's training code.

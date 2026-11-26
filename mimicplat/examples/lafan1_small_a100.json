@@ -1,0 +1,1 @@
+{"name": "lafan1-a100", "data": "lafan1", "model": "small", "gpu": "A100-80GB", "gpus": 1, "envs_per_gpu": 2048, "iterations": 3000}

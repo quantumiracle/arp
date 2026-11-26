@@ -1,0 +1,597 @@
+<title>mimicplat Auto Research</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+/* Design plan
+   Subject: a general platform that runs ML experiments for you: an agent plans runs, each is priced before a GPU starts,
+   capped while it runs, and judged on the customer's own test. Audience: ML and robotics teams paying for GPUs.
+   Conversion goal: request a confirmed quote. Page follows hero, early proof, problem, mechanism, receipts, use cases,
+   estimate, objections, final call.
+   Memorable element: the hero is a working experiment card you can approve and watch run to a verdict.
+   Quiet elsewhere: cool grey paper, one cobalt accent, one family with weight contrast, tabular figures.
+   Radius rule: 6px controls, 12px panels. No shadows except the hero card. No eyebrows. */
+:root {
+  --paper: #eef1f4; --panel: #ffffff; --ink: #121a24; --muted: #566273; --rule: #d5dbe2; --soft: #e4e9ee;
+  --accent: #2447c9; --accent-ink: #ffffff; --accent-wash: #e3e9fb; --pass: #17804f; --stop: #b42318; --code: #f6f8fa;
+  --lift: 0 1px 2px rgba(18, 26, 36, .06), 0 12px 32px rgba(36, 71, 201, .10);
+  --font: "Schibsted Grotesk", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633; --code: #111821;
+  --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --stop: #f2877b;
+  --lift: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633; --code: #111821;
+  --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --stop: #f2877b;
+  --lift: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35); color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 17px; line-height: 1.55; }
+.money, .big, .strip strong, .breakdown dd, #dSpentV, .kv dd { font-variant-numeric: tabular-nums; }
+.page { max-width: 1160px; margin: 0 auto; padding-block: 0 56px; padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; text-wrap: balance; word-break: keep-all; }
+p { margin: 0; text-wrap: pretty; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+:where(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 68px; }
+.brand { font-weight: 800; font-size: 19px; letter-spacing: -0.02em; }
+.nav-right { display: flex; align-items: center; gap: 12px; }
+.lang { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.lang button { font: inherit; font-size: 14px; padding: 0 12px; height: 36px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.btn { font: inherit; font-size: 16px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+  height: 46px; padding: 0 20px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); text-decoration: none; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .6; cursor: default; }
+.nav .btn { height: 38px; font-size: 15px; padding: 0 14px; }
+
+/* hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 56px; align-items: center; padding-block: 40px 64px; }
+.hero h1 { font-size: clamp(36px, 4.6vw, 56px); line-height: 1.04; letter-spacing: -0.035em; font-weight: 800; }
+.hero .sub { font-size: 20px; color: var(--muted); max-width: 30em; margin-top: 22px; }
+.hero .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 30px; }
+
+/* the experiment card */
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; box-shadow: var(--lift); overflow: hidden; }
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--muted); }
+.stage { font-weight: 700; color: var(--accent); }
+.stage.pass { color: var(--pass); }
+.card-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.card h3 { font-size: 21px; letter-spacing: -0.015em; }
+.kv { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 6px 12px; font-size: 15px; margin: 0; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.quote-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 6px; background: var(--soft); }
+.quote-line .big { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+.quote-line .small { font-size: 14px; color: var(--muted); text-align: right; }
+.meter { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--muted); }
+.meter .track { height: 8px; background: var(--soft); border-radius: 4px; overflow: hidden; position: relative; }
+.meter .fill { height: 100%; width: 0; background: var(--accent); border-radius: 4px; }
+.meter .cap { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--stop); }
+.meter .row { display: flex; justify-content: space-between; }
+.verdict { font-size: 15px; padding: 12px 14px; border-radius: 6px; border: 1px solid var(--pass); color: var(--ink); }
+.verdict strong { color: var(--pass); }
+.card-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.card-note { font-size: 13px; color: var(--muted); padding: 0 18px 14px; }
+
+/* sections */
+section { padding-block: 64px; border-top: 1px solid var(--rule); }
+.head { max-width: 40em; margin-bottom: 32px; }
+.head h2 { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; letter-spacing: -0.025em; font-weight: 800; }
+.head p { margin-top: 12px; color: var(--muted); }
+
+/* early proof strip */
+.strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; padding-block: 28px; border-top: 1px solid var(--rule); }
+.strip div { display: flex; flex-direction: column; gap: 4px; }
+.strip strong { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.strip span { font-size: 15px; color: var(--muted); }
+
+/* problem: three leaks in a sentence-like list */
+.leaks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.leak { padding: 0 28px; border-left: 1px solid var(--rule); display: flex; flex-direction: column; gap: 8px; }
+.leak:first-child { padding-left: 0; border-left: 0; }
+.leak h3 { font-size: 20px; letter-spacing: -0.01em; }
+.leak p { color: var(--muted); font-size: 16px; }
+.leak .fix { color: var(--ink); font-weight: 500; }
+
+/* mechanism: spec on the left, sequence on the right */
+.how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+pre.spec { margin: 0; padding: 20px; border-radius: 12px; background: var(--code); border: 1px solid var(--rule); font-family: var(--mono); font-size: 14px; line-height: 1.65; overflow-x: auto; color: var(--ink); }
+pre.spec .c { color: var(--muted); }
+pre.spec .k { color: var(--accent); }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 14px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.steps li:first-child { padding-top: 0; }
+.steps li::before { content: counter(s); grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--accent); color: var(--accent);
+  display: grid; place-items: center; font-size: 14px; font-weight: 700; }
+.steps strong { font-size: 17px; }
+.steps span { color: var(--muted); font-size: 15px; }
+
+/* receipts */
+.ledger { width: 100%; border-collapse: collapse; }
+.ledger th { text-align: left; font-size: 14px; font-weight: 500; color: var(--muted); padding: 0 16px 10px 0; border-bottom: 1px solid var(--ink); }
+.ledger td { padding: 16px 16px 16px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.ledger td.money { font-weight: 700; font-size: 20px; white-space: nowrap; }
+.ledger td.what { font-weight: 500; }
+.ledger .v { font-size: 14px; font-weight: 700; }
+.ledger .v.pass { color: var(--pass); } .ledger .v.stop { color: var(--stop); }
+
+/* use cases */
+.uses { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+.feature { background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.state { font-size: 15px; font-weight: 700; color: var(--pass); }
+.state.later { color: var(--muted); }
+.feature h3 { font-size: 24px; letter-spacing: -0.02em; }
+.feature p { color: var(--muted); }
+.later-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.later-list li { padding: 16px 0; border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 4px; }
+.later-list li:first-child { padding-top: 0; }
+.later-list strong { font-size: 18px; }
+.later-list span { color: var(--muted); font-size: 15px; }
+
+/* estimator */
+.tool { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.inputs { padding: 28px; display: flex; flex-direction: column; gap: 20px; border-right: 1px solid var(--rule); }
+.result { padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field > label, .field > .lab { font-size: 15px; font-weight: 700; }
+.hint { font-size: 14px; color: var(--muted); }
+input[type="number"], input[type="text"], input[type="email"], select, textarea { font: inherit; font-size: 16px; padding: 0 12px; height: 46px; width: 100%;
+  border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); color: var(--ink); }
+textarea { height: auto; min-height: 88px; padding: 10px 12px; resize: vertical; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg button { font: inherit; text-align: left; padding: 10px 12px; min-height: 46px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper);
+  color: var(--ink); cursor: pointer; display: flex; flex-direction: column; }
+.seg button span { font-size: 14px; color: var(--muted); }
+.seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.total { display: flex; flex-direction: column; gap: 2px; }
+.total .big { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.total .small { font-size: 15px; color: var(--muted); }
+.breakdown { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; font-size: 15px; margin: 0; }
+.breakdown dt { color: var(--muted); } .breakdown dd { margin: 0; text-align: right; font-weight: 500; }
+.req { display: flex; flex-direction: column; gap: 14px; padding-top: 20px; border-top: 1px solid var(--rule); }
+.req h3 { font-size: 20px; letter-spacing: -0.01em; }
+.status { font-size: 15px; min-height: 1.5em; }
+.status.ok { color: var(--pass); } .status.err { color: var(--stop); }
+[hidden] { display: none !important; }
+
+/* objections */
+.faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 40px; }
+details { border-bottom: 1px solid var(--rule); }
+summary { cursor: pointer; list-style: none; padding: 18px 28px 18px 0; font-weight: 700; position: relative; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; position: absolute; right: 4px; top: 16px; font-size: 22px; font-weight: 400; color: var(--muted); }
+details[open] summary::after { content: "−"; }
+details p { padding: 0 0 18px; color: var(--muted); }
+
+.final { text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+.final h2 { font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.025em; font-weight: 800; max-width: 22em; }
+
+.tablebox { overflow-x: auto; }
+.owner { width: 100%; border-collapse: collapse; font-size: 14px; }
+.owner th, .owner td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.owner th { color: var(--muted); font-weight: 500; }
+footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+
+@media (max-width: 900px) {
+  .hero, .how, .uses, .tool, .faq { grid-template-columns: minmax(0, 1fr); }
+  .hero { gap: 36px; padding-block: 24px 48px; }
+  .inputs { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .leaks { grid-template-columns: minmax(0, 1fr); gap: 20px; } .leak { padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--rule); } .leak:first-child { padding-top: 0; border-top: 0; }
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .nav .btn { display: none; }
+  section { padding-block: 48px; }
+  .strip { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .inputs, .result { padding: 20px; }
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .kv { grid-template-columns: minmax(0, 1fr); gap: 0; } .kv dd { margin-bottom: 8px; }
+  .ledger thead { display: none; }
+  .ledger tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-block: 14px; border-bottom: 1px solid var(--rule); }
+  .ledger td { padding: 0; border: 0; }
+  .ledger td.out { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .btn:active { transform: none; } }
+</style>
+
+<div class="page">
+  <header class="nav">
+    <span class="brand">mimicplat</span>
+    <div class="nav-right">
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" id="lang-en" aria-pressed="true">EN</button>
+        <button type="button" id="lang-zh" aria-pressed="false">中文</button>
+      </div>
+      <a class="btn primary" href="#estimate" data-i="cta">Get my estimate</a>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1 data-i="h1">Send a script and a budget. Get the best model back.</h1>
+      <p class="sub" data-i="sub">An AI agent plans each run, prices it before a GPU starts, stops at your cap, and keeps what passes your test.</p>
+      <div class="cta">
+        <a class="btn primary" href="#estimate" data-i="cta">Get my estimate</a>
+        <a class="btn" href="#how" data-i="cta2">See how it works</a>
+      </div>
+    </div>
+
+    <div class="card" id="demo" aria-live="polite">
+      <div class="card-top"><span data-i="dLabel">Example run, try it</span><span class="stage" id="dStage" data-i="dProposed">Proposed</span></div>
+      <div class="card-body">
+        <h3 data-i="dTitle">Lower the learning rate after warm-up</h3>
+        <dl class="kv">
+          <dt data-i="dWhy">Why</dt><dd data-i="dWhyV">Validation loss stopped improving at step 3,000.</dd>
+          <dt data-i="dKeep">Keep it if</dt><dd data-i="dKeepV">Your eval score beats the current best by 0.5 points.</dd>
+        </dl>
+        <div class="quote-line"><span class="big" id="dPrice">$6.32</span><span class="small" data-i="dQuote">1×H100, about 1.6 hours<br>Hard cap $7.50</span></div>
+        <div class="meter" id="dMeter" hidden>
+          <div class="row"><span data-i="dSpent">Spent</span><span id="dSpentV">$0.00</span></div>
+          <div class="track"><div class="fill" id="dFill"></div><div class="cap" style="left:calc(100% - 2px)"></div></div>
+        </div>
+        <div class="verdict" id="dVerdict" hidden><strong data-i="dKept">Kept.</strong> <span data-i="dKeptV">Eval 71.4 against the best 70.6. Billed $6.08.</span></div>
+        <div class="card-actions">
+          <button class="btn primary" type="button" id="dApprove" data-i="dApprove">Approve $6.32</button>
+          <button class="btn" type="button" id="dReset" data-i="dReset" hidden>Run it again</button>
+        </div>
+      </div>
+      <p class="card-note" data-i="dNote">Illustration of the workflow. Numbers in this card are an example, not a measured result.</p>
+    </div>
+  </div>
+
+  <div class="strip">
+    <div><strong>$0</strong><span data-i="s1">spent on a job the memory check refused. The same mistake cost $50 before the check existed.</span></div>
+    <div><strong>$1.02</strong><span data-i="s2">billed on a test run with a $1.00 cap. Billing updates every 30 seconds.</span></div>
+    <div><strong>96.2%</strong><span data-i="s3">AMASS success for a humanoid tracker the platform trained, against 92.2% for NVIDIA's SONIC.</span></div>
+  </div>
+
+  <section>
+    <div class="head"><h2 data-i="pTitle">GPU research loses money in three places.</h2></div>
+    <div class="leaks">
+      <div class="leak"><h3 data-i="p1">Runs that were never going to fit</h3><p data-i="p1b">A job sits out of memory for an hour before anyone notices.</p><p class="fix" data-i="p1c">We check memory against measured runs before launch.</p></div>
+      <div class="leak"><h3 data-i="p2">Runs nobody stopped</h3><p data-i="p2b">A diverged or stalled job keeps billing overnight.</p><p class="fix" data-i="p2c">A supervisor stops it at your cap, on a stall, or when the loss turns NaN.</p></div>
+      <div class="leak"><h3 data-i="p3">Results judged on the training curve</h3><p data-i="p3b">The run with the best curve is not always the best model.</p><p class="fix" data-i="p3c">Every checkpoint is scored on your fixed test, and only the winner is kept.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="head">
+      <h2 data-i="hTitle">You write one file. The agent does the rest.</h2>
+      <p data-i="hSub">Point it at the commands you already run. No changes to your training code.</p>
+    </div>
+    <div class="how">
+<pre class="spec"><span class="c"># experiment.yaml</span>
+<span class="k">train:</span>  python train.py --config base.yaml
+<span class="k">eval:</span>   python eval.py --ckpt {checkpoint}
+<span class="k">score:</span>  eval.json:accuracy   <span class="c"># higher is better</span>
+<span class="k">search:</span> learning_rate, batch_size, steps
+<span class="k">gpu:</span>    H100 x 1
+<span class="k">budget:</span> $200 total, $25 per run</pre>
+      <ol class="steps">
+        <li><strong data-i="st1">Propose</strong><span data-i="st1b">The agent reads past results and drafts the next run, with a reason and a rule for keeping it.</span></li>
+        <li><strong data-i="st2">Quote</strong><span data-i="st2b">Price and time come from measured speed on that GPU. A new setup gets a short calibration run first.</span></li>
+        <li><strong data-i="st3">Approve</strong><span data-i="st3b">You approve the spend, or let runs under a limit you set go automatically.</span></li>
+        <li><strong data-i="st4">Run</strong><span data-i="st4b">Cloud GPUs start, billing updates live, and the supervisor enforces the cap.</span></li>
+        <li><strong data-i="st5">Judge</strong><span data-i="st5b">Your eval scores each checkpoint. The agent uses the result to plan the next run.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <div class="head">
+      <h2 data-i="lTitle">Every run gets a quote first and a bill after.</h2>
+      <p data-i="lSub">Receipts from the runs we used to build and test the platform.</p>
+    </div>
+    <div class="tablebox">
+      <table class="ledger">
+        <thead><tr><th data-i="thRun">Run</th><th data-i="thBill">Billed</th><th data-i="thOut">What happened</th></tr></thead>
+        <tbody>
+          <tr><td class="what" data-i="r1">90M-parameter model on 8×H100</td><td class="money">$0</td>
+            <td class="out"><span class="v stop" data-i="r1v">Refused before launch.</span> <span class="muted" data-i="r1o">The memory check predicted it would not fit.</span></td></tr>
+          <tr><td class="what" data-i="r2">Budget test with a $1.00 cap</td><td class="money">$1.02</td>
+            <td class="out"><span class="v stop" data-i="r2v">Stopped at the cap.</span> <span class="muted" data-i="r2o">A job can pass the cap by up to 30 seconds of compute.</span></td></tr>
+          <tr><td class="what" data-i="r3">Speed calibration on 1×H100</td><td class="money">$1.11</td>
+            <td class="out"><span class="v pass" data-i="r3v">Measured.</span> <span class="muted" data-i="r3o">Later quotes for this setup use the result.</span></td></tr>
+          <tr><td class="what" data-i="r4">Humanoid tracker, 5,000 iterations on 8×H200</td><td class="money">~$40</td>
+            <td class="out"><span class="v pass" data-i="r4v">Kept.</span> <span class="muted" data-i="r4o">Won on the fixed test, so it replaced the previous best.</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="head"><h2 data-i="uTitle">Works for any job with a training command and a test.</h2></div>
+    <div class="uses">
+      <div class="feature">
+        <span class="state" data-i="uNow">Available now</span>
+        <h3 data-i="u1">Robot policy post-training</h3>
+        <p data-i="u1b">Send motion clips for a humanoid; we adapt a pretrained whole-body tracker to them and return the checkpoint, success rates and side-by-side videos. Quotes use speeds we have measured.</p>
+        <a href="https://quantumiracle.github.io/PinTracker/" data-i="u1c">Read the case study</a>
+      </div>
+      <ul class="later-list">
+        <li><span class="state later" data-i="uNext">Early access</span></li>
+        <li><strong data-i="u2">Model fine-tuning</strong><span data-i="u2b">Language, vision or speech models, scored by your benchmark.</span></li>
+        <li><strong data-i="u3">Sweeps and ablations</strong><span data-i="u3b">The agent picks the next settings from what the last runs showed.</span></li>
+        <li><strong data-i="u4">Paper reproduction</strong><span data-i="u4b">Rerun a published recipe and check it against the reported numbers.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="estimate">
+    <div class="head">
+      <h2 data-i="eTitle">Estimate your next batch of runs.</h2>
+      <p data-i="eSub">Compute at current cloud GPU list prices. We reply with a confirmed quote after a short calibration run.</p>
+    </div>
+    <div class="tool">
+      <div class="inputs">
+        <div class="field">
+          <span class="lab" id="kindLab" data-i="kind">Kind of job</span>
+          <div class="seg" role="group" aria-labelledby="kindLab">
+            <button type="button" data-kind="custom" aria-pressed="true"><strong data-i="kCustom">Your own job</strong><span data-i="kCustomB">Any training script</span></button>
+            <button type="button" data-kind="robot" aria-pressed="false"><strong data-i="kRobot">Robot post-training</strong><span data-i="kRobotB">Speeds measured</span></button>
+          </div>
+        </div>
+        <div id="customIn">
+          <div class="two">
+            <div class="field"><label for="gpu" data-i="fGpu">GPU</label>
+              <select id="gpu"><option value="H100">H100</option><option value="H200">H200</option><option value="A100">A100 80GB</option><option value="L40S">L40S</option><option value="L4">L4</option></select></div>
+            <div class="field"><label for="ngpu" data-i="fNgpu">GPUs per run</label>
+              <select id="ngpu"><option>1</option><option>2</option><option>4</option><option>8</option></select></div>
+          </div>
+          <div class="two" style="margin-top:16px">
+            <div class="field"><label for="hrs" data-i="fHrs">Hours per run</label><input type="number" id="hrs" min="0.1" max="500" step="0.1" value="2"></div>
+            <div class="field"><label for="runs" data-i="fRuns">Number of runs</label><input type="number" id="runs" min="1" max="500" step="1" value="12"></div>
+          </div>
+        </div>
+        <div id="robotIn" hidden>
+          <div class="field"><label for="mh" data-i="fMh">Hours of motion data</label><input type="number" id="mh" min="0.1" max="5000" step="0.1" value="20">
+            <div class="hint" data-i="fMhHint">Three passes over your data, starting from a pretrained tracker.</div></div>
+        </div>
+      </div>
+      <div class="result">
+        <div class="total"><span class="big" id="tBig">$0</span><span class="small" id="tSmall"></span></div>
+        <dl class="breakdown" id="breakdown"></dl>
+        <form class="req" id="req" novalidate>
+          <h3 data-i="reqTitle">Get a confirmed quote</h3>
+          <div class="two">
+            <div class="field"><label for="contact" data-i="rContact">Work email</label><input type="email" id="contact" maxlength="160" autocomplete="email" required></div>
+            <div class="field"><label for="team" data-i="rTeam">Team (optional)</label><input type="text" id="team" maxlength="120" autocomplete="organization"></div>
+          </div>
+          <div class="field"><label for="notes" data-i="rNotes">What are you training? (optional)</label><textarea id="notes" maxlength="1500"></textarea></div>
+          <div><button class="btn primary" type="submit" id="send" data-i="rSend">Send me a confirmed quote</button></div>
+          <div class="status" id="status" role="status"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="head"><h2 data-i="qTitle">Questions teams ask first</h2></div>
+    <div class="faq">
+      <div>
+        <details><summary data-i="q1">Do I have to change my training code?</summary><p data-i="a1">No. You give the commands you already run and the file your eval writes its score to. The agent changes arguments and config values, not your code.</p></details>
+        <details><summary data-i="q2">What if a run costs more than the quote?</summary><p data-i="a2">It cannot pass the cap you approved by more than 30 seconds of compute. Quotes on measured setups have landed within about 10%.</p></details>
+        <details><summary data-i="q3">Who decides which result is kept?</summary><p data-i="a3">Your eval. You set the score and the keep rule; the agent cannot change either.</p></details>
+      </div>
+      <div>
+        <details><summary data-i="q4">Where do my data and checkpoints live?</summary><p data-i="a4">In a storage volume used only by your project. You download checkpoints and logs at any time.</p></details>
+        <details><summary data-i="q5">Which GPUs can I use?</summary><p data-i="a5">H100, H200, A100 80GB, L40S and L4, from 1 to 8 per run.</p></details>
+        <details><summary data-i="q6">What does it cost beyond compute?</summary><p data-i="a6">The platform fee is not set yet. Early-access teams pay compute at list price.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <h2 data-i="fTitle">Send your next experiment and see its price before anything runs.</h2>
+    <a class="btn primary" href="#estimate" data-i="cta">Get my estimate</a>
+  </section>
+
+  <section id="ownerPanel" hidden>
+    <div class="head"><h2 data-i="ownerTitle">Requests</h2><p data-i="ownerSub">Only you can see this list.</p></div>
+    <div class="tablebox"><table class="owner"><thead><tr>
+      <th data-i="oWhen">When</th><th data-i="oContact">Email</th><th data-i="oTeam">Team</th><th data-i="oJob">Job</th><th data-i="oPrice">Estimate</th><th data-i="oNotes">Notes</th>
+    </tr></thead><tbody id="ownerRows"></tbody></table></div>
+  </section>
+
+  <footer>
+    <span data-i="foot1">Prototype. Estimates use cloud list prices per GPU-hour: H100 $3.95, H200 $4.54, A100 80GB $2.50, L40S $1.95, L4 $0.80.</span>
+    <span data-i="foot2">Figures on this page come from our own runs. SONIC is NVIDIA's released GEAR-SONIC, used for comparison only.</span>
+  </footer>
+</div>
+
+<script>
+const ZH = {
+  cta: '获取我的估价', cta2: '看看怎么运作',
+  h1: '交出脚本和预算，拿回最好的模型。',
+  sub: 'AI 代理规划每次运行，在 GPU 启动前报价，到预算上限就停，只留下通过你测试的结果。',
+  dLabel: '示例运行，可以点', dProposed: '已提出', dTitle: '热身后降低学习率',
+  dWhy: '原因', dWhyV: '验证损失在第 3,000 步后不再下降。', dKeep: '保留条件', dKeepV: '评测分数比当前最好高 0.5 分。',
+  dQuote: '1×H100，约 1.6 小时\n硬上限 $7.50', dSpent: '已花费', dKept: '已保留。', dKeptV: '评测 71.4，此前最好 70.6。实际花费 $6.08。',
+  dApprove: '批准 $6.32', dReset: '再跑一次', dNote: '这是流程演示。卡片里的数字是示例，不是实测结果。',
+  s1: '一个被显存检查拒绝的任务的花费。有这个检查之前，同样的错误花了 $50。', s2: '预算上限 $1.00 的测试运行的实际账单。每 30 秒计一次费。',
+  s3: '平台训练的人形机器人跟踪器在 AMASS 上的成功率，NVIDIA SONIC 为 92.2%。',
+  pTitle: 'GPU 研究在三个地方漏钱。',
+  p1: '注定放不下的运行', p1b: '任务爆显存卡了一个小时才有人发现。', p1c: '启动前，我们用实测数据检查显存。',
+  p2: '没人叫停的运行', p2b: '发散或卡住的任务一整晚都在计费。', p2c: '监督进程会在到达上限、卡住或损失变成 NaN 时停掉它。',
+  p3: '看训练曲线判断结果', p3b: '曲线最好看的运行，不一定是最好的模型。', p3c: '每个检查点都在你的固定测试上打分，只留赢家。',
+  hTitle: '你只写一个文件，剩下的交给代理。', hSub: '告诉它你平时运行的命令就行，不用改训练代码。',
+  st1: '提出', st1b: '代理读取已有结果，起草下一次运行，写明原因和保留规则。', st2: '报价', st2b: '价格和时间来自这块 GPU 上的实测速度。新配置先跑一次短校准。',
+  st3: '批准', st3b: '你批准花费，或者让额度以下的运行自动执行。', st4: '执行', st4b: '云 GPU 启动，实时计费，监督进程守住上限。',
+  st5: '评判', st5b: '你的评测给每个检查点打分，代理据此规划下一次运行。',
+  lTitle: '每次运行，先有报价，后有账单。', lSub: '我们在搭建和测试平台时的真实账单。', thRun: '运行', thBill: '实际花费', thOut: '结果',
+  r1: '9,000 万参数模型，8×H100', r1v: '启动前拒绝。', r1o: '显存检查预测放不下。',
+  r2: '预算测试，上限 $1.00', r2v: '到上限停止。', r2o: '最多超出上限 30 秒的算力。',
+  r3: '在 1×H100 上校准速度', r3v: '已测量。', r3o: '之后这个配置的报价都用这个结果。',
+  r4: '人形机器人跟踪器，8×H200 上 5,000 次迭代', r4v: '保留。', r4o: '在固定测试上胜出，替换了之前最好的模型。',
+  uTitle: '只要有训练命令和测试，任何任务都能跑。', uNow: '现在可用', u1: '机器人策略后训练',
+  u1b: '发来人形机器人的动作片段，我们在上面微调预训练的全身跟踪器，交付检查点、成功率和并排视频。报价用的是实测速度。', u1c: '看案例',
+  uNext: '抢先体验', u2: '模型微调', u2b: '语言、视觉或语音模型，用你的基准打分。', u3: '超参搜索和消融', u3b: '代理根据上几次的结果选下一组设置。',
+  u4: '复现论文', u4b: '重跑已发表的配方，和论文报告的数字对照。',
+  eTitle: '估算你接下来这批运行的费用。', eSub: '按当前云 GPU 标价计算算力。短校准跑完后，我们回复确认的报价。',
+  kind: '任务类型', kCustom: '你自己的任务', kCustomB: '任意训练脚本', kRobot: '机器人后训练', kRobotB: '速度已实测',
+  fGpu: 'GPU', fNgpu: '每次运行的 GPU 数', fHrs: '每次运行小时数', fRuns: '运行次数', fMh: '动作数据时长（小时）', fMhHint: '从预训练跟踪器出发，过 3 遍你的数据。',
+  reqTitle: '获取确认报价', rContact: '工作邮箱', rTeam: '团队（可选）', rNotes: '你在训练什么？（可选）', rSend: '把确认报价发给我',
+  qTitle: '团队最先问的问题',
+  q1: '需要改训练代码吗？', a1: '不需要。给出你平时运行的命令，以及评测写分数的文件。代理只改参数和配置，不改代码。',
+  q2: '如果花费超过报价怎么办？', a2: '不会超过你批准的上限 30 秒以上的算力。实测过的配置，报价误差在 10% 左右。',
+  q3: '谁决定保留哪个结果？', a3: '你的评测。分数和保留规则由你设定，代理改不了。',
+  q4: '数据和检查点放在哪？', a4: '放在只给你项目用的存储卷里，检查点和日志随时可以下载。',
+  q5: '能用哪些 GPU？', a5: 'H100、H200、A100 80GB、L40S 和 L4，每次运行 1 到 8 块。',
+  q6: '算力之外还收什么费？', a6: '平台服务费还没定。抢先体验的团队按标价付算力费。',
+  fTitle: '发来你的下一个实验，开跑之前先看到价格。',
+  ownerTitle: '申请列表', ownerSub: '只有你能看到这个列表。', oWhen: '时间', oContact: '邮箱', oTeam: '团队', oJob: '任务', oPrice: '估价', oNotes: '说明',
+  foot1: '原型。估价按云厂商每卡时标价：H100 $3.95，H200 $4.54，A100 80GB $2.50，L40S $1.95，L4 $0.80。',
+  foot2: '本页数字来自我们自己的运行。SONIC 为 NVIDIA 发布的 GEAR-SONIC，仅用于对比。',
+};
+const UI = {
+  en: { computeOf: (r, p) => `Compute (${r} run${r === 1 ? '' : 's'}, ${p} each)`, sep: ', ', runs: (n) => `${n} run${n === 1 ? '' : 's'}`, gpuh: 'GPU-hours', compute: 'Compute', calib: 'Calibration run', evalc: 'Evaluation',
+    cap: 'Suggested total cap', range: (lo, hi) => `likely ${lo} to ${hi}`, robotJob: (h) => `Robot post-training on ${h} h of motion`,
+    customJob: (r, n, g, h) => `${r} × ${n}×${g} for ${h} h`, time: 'Training time', on: 'on', hrs: 'h',
+    ok: 'Sent. We will email a confirmed quote after a short calibration run.', need: 'Enter a work email so we can send the quote.',
+    signin: 'Sign in to claude.ai to send this. Your estimate:', fail: 'Not sent. Check your connection and try again.', saving: 'Sending…',
+    running: 'Running', judging: 'Judging', kept: 'Kept' },
+  zh: { computeOf: (r, p) => `算力（${r} 次运行，每次 ${p}）`, sep: '，', runs: (n) => `${n} 次运行`, gpuh: 'GPU·时', compute: '算力', calib: '校准运行', evalc: '评测',
+    cap: '建议总上限', range: (lo, hi) => `可能 ${lo} 到 ${hi}`, robotJob: (h) => `在 ${h} 小时动作上做机器人后训练`,
+    customJob: (r, n, g, h) => `${r} 次，${n}×${g}，每次 ${h} 小时`, time: '训练时间', on: '用', hrs: '小时',
+    ok: '已发送。短校准跑完后，我们会把确认报价发到你的邮箱。', need: '请填写工作邮箱，方便我们发送报价。',
+    signin: '登录 claude.ai 后才能发送。你的估价：', fail: '没有发送成功。检查网络后再试一次。', saving: '发送中…',
+    running: '运行中', judging: '评判中', kept: '已保留' },
+};
+const EN = {};
+document.querySelectorAll('[data-i]').forEach((el) => { if (!(el.dataset.i in EN)) EN[el.dataset.i] = el.innerText; });
+let lang = 'en';
+try { if (localStorage.getItem('mp-lang') === 'zh') lang = 'zh'; } catch (e) {}
+
+// ---- estimator ----
+const RATE = { H100: 3.95, H200: 4.54, A100: 2.50, L40S: 1.95, L4: 0.80 };
+const st = { kind: 'custom' };
+const $ = (id) => document.getElementById(id);
+const usd = (v) => '$' + (v < 10 ? v.toFixed(2) : Math.round(v).toLocaleString('en-US'));
+const num = (id, lo, hi, d) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+
+function estimate() {
+  const u = UI[lang];
+  if (st.kind === 'custom') {
+    const g = $('gpu').value, n = +$('ngpu').value, h = num('hrs', 0.1, 500, 2), r = Math.round(num('runs', 1, 500, 12));
+    const perRun = h * n * RATE[g], calib = 0.25 * n * RATE[g], evalc = r * 0.1 * n * RATE[g];
+    const total = perRun * r + calib + evalc;
+    return { total, lo: total * 0.9, hi: total * 1.15, job: u.customJob(r, n, g, h), rows: [
+      [u.gpuh, (h * n * r).toFixed(1)], [u.computeOf(r, usd(perRun)), usd(perRun * r)], [u.calib, usd(calib)], [u.evalc, usd(evalc)],
+      [u.cap, usd(total * 1.15)]] };
+  }
+  // Robot post-training, from our measured runs: one H100 up to ~120 h of motion, else 8×H200.
+  const mh = num('mh', 0.1, 5000, 20);
+  const one = mh <= 120, gpus = one ? 1 : 8, rate = one ? 3.95 : 4.54, sIt = one ? 0.50 : 0.56, simH = one ? 0.0568 : 0.454, compileH = one ? 0.27 : 0.25;
+  const its = Math.max(2000, Math.ceil(3 * mh / simH / 500) * 500);
+  const trainH = compileH + its * sIt * 1.08 / 3600;
+  const compute = trainH * gpus * rate, evalc = 1 + Math.min(mh, 200) * 0.02, total = compute + evalc;
+  return { total, lo: total * 0.9, hi: total * 1.3, job: u.robotJob(mh), rows: [
+    [u.time, `${trainH.toFixed(1)} ${u.hrs} ${u.on} ${gpus}×${one ? 'H100' : 'H200'}`], [u.compute, usd(compute)], [u.evalc, usd(evalc)], [u.cap, usd(total * 1.3)]] };
+}
+let last = null;
+function renderEstimate() {
+  const e = last = estimate(), u = UI[lang];
+  $('tBig').textContent = usd(e.total);
+  $('tSmall').textContent = e.job + u.sep + u.range(usd(e.lo), usd(e.hi));
+  const dl = $('breakdown'); dl.textContent = '';
+  for (const [a, b] of e.rows) { const dt = document.createElement('dt'); dt.textContent = a; const dd = document.createElement('dd'); dd.textContent = b; dl.append(dt, dd); }
+  document.querySelectorAll('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === st.kind)));
+  $('customIn').hidden = st.kind !== 'custom'; $('robotIn').hidden = st.kind !== 'robot';
+}
+document.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => { st.kind = b.dataset.kind; renderEstimate(); }));
+['gpu', 'ngpu', 'hrs', 'runs', 'mh'].forEach((id) => $(id).addEventListener('input', renderEstimate));
+
+// ---- language ----
+function render() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-i]').forEach((el) => { const k = el.dataset.i; el.innerText = (lang === 'zh' && ZH[k]) || EN[k]; });
+  $('lang-en').setAttribute('aria-pressed', String(lang === 'en')); $('lang-zh').setAttribute('aria-pressed', String(lang === 'zh'));
+  demoStage();
+  renderEstimate();
+}
+function setLang(l) { lang = l; try { localStorage.setItem('mp-lang', l); } catch (e) {} render(); }
+$('lang-en').addEventListener('click', () => setLang('en'));
+$('lang-zh').addEventListener('click', () => setLang('zh'));
+
+// ---- hero demo: approve, watch spend climb under the cap, then the verdict ----
+const demo = { phase: 'proposed', timer: null };
+const CAP = 7.50, BILL = 6.08;
+function demoStage() {
+  const s = $('dStage'), u = UI[lang];
+  s.classList.toggle('pass', demo.phase === 'kept');
+  if (demo.phase === 'running') s.textContent = u.running;
+  else if (demo.phase === 'judging') s.textContent = u.judging;
+  else if (demo.phase === 'kept') s.textContent = u.kept;
+}
+function demoReset() {
+  clearInterval(demo.timer); demo.phase = 'proposed';
+  $('dMeter').hidden = true; $('dVerdict').hidden = true; $('dReset').hidden = true; $('dApprove').hidden = false; $('dApprove').disabled = false;
+  $('dFill').style.width = '0'; $('dSpentV').textContent = '$0.00';
+  $('dStage').textContent = (lang === 'zh' && ZH.dProposed) || EN.dProposed; demoStage();
+}
+function demoRun() {
+  demo.phase = 'running'; demoStage();
+  $('dApprove').disabled = true; $('dMeter').hidden = false;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let spent = still ? BILL : 0;
+  const tick = () => {
+    $('dSpentV').textContent = `$${spent.toFixed(2)} / $${CAP.toFixed(2)}`;
+    $('dFill').style.width = (spent / CAP * 100).toFixed(1) + '%';
+    if (spent >= BILL) {
+      clearInterval(demo.timer); demo.phase = 'judging'; demoStage();
+      setTimeout(() => { demo.phase = 'kept'; demoStage(); $('dVerdict').hidden = false; $('dApprove').hidden = true; $('dReset').hidden = false; $('dReset').focus(); }, still ? 0 : 700);
+    }
+    spent = Math.min(BILL, spent + 0.19);
+  };
+  tick(); if (!still) demo.timer = setInterval(tick, 80);
+}
+$('dApprove').addEventListener('click', demoRun);
+$('dReset').addEventListener('click', demoReset);
+
+// ---- requests: one document per signed-in visitor at requests/<their id>; only the owner can list them ----
+let db = null, me = null;
+(async () => {
+  try {
+    if (!window.claude?.use) return;
+    const [d, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+    db = d; me = user ? await user.id() : null;
+    if (db && user && (await user.isOwner())) watchRequests();
+  } catch (e) {}
+})();
+function setStatus(text, cls) { const s = $('status'); s.textContent = text; s.className = 'status ' + (cls || ''); }
+$('req').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const u = UI[lang], e = last || estimate();
+  const contact = $('contact').value.trim();
+  if (!contact || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) { setStatus(u.need, 'err'); $('contact').focus(); return; }
+  const summary = `${e.job}: ${usd(e.total)} (${usd(e.lo)}–${usd(e.hi)})`;
+  if (!db || !me) { setStatus(`${u.signin} ${summary}`, 'err'); return; }
+  const btn = $('send'); btn.disabled = true; setStatus(u.saving);
+  try {
+    await db.doc('requests/' + me).set({ contact: contact.slice(0, 160), team: $('team').value.trim().slice(0, 120), notes: $('notes').value.trim().slice(0, 1500),
+      kind: st.kind, job: e.job, usd: Math.round(e.total), lo: Math.round(e.lo), hi: Math.round(e.hi), lang, at: Date.now() });
+    setStatus(u.ok, 'ok');
+  } catch (err) { setStatus(u.fail, 'err'); }
+  btn.disabled = false;
+});
+$('contact').addEventListener('blur', () => { const v = $('contact').value.trim(); if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) setStatus(UI[lang].need, 'err'); });
+function watchRequests() {
+  const panel = $('ownerPanel'), body = $('ownerRows');
+  db.collection('requests').orderBy('at', 'desc').onSnapshot((snap) => {
+    panel.hidden = false; body.textContent = '';
+    snap.docs.forEach((d) => {
+      const r = d.data() || {};
+      const tr = document.createElement('tr');
+      const cells = [new Date(r.at || 0).toLocaleString(), r.contact || '', r.team || '', r.job || '', r.usd != null ? `$${r.usd} ($${r.lo}–${r.hi})` : '', r.notes || ''];
+      for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
+      body.appendChild(tr);
+    });
+  }, () => { panel.hidden = true; });
+}
+render();
+</script>
