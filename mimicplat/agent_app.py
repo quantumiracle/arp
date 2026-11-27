@@ -1,6 +1,7 @@
 """The project agent: Claude (via the Claude Agent SDK) working in the project's workspace on Modal.
 
-  modal secret create arp-anthropic ANTHROPIC_API_KEY=...   # once, by the account owner
+  modal secret create arp-anthropic ANTHROPIC_API_KEY=...   # once, by the account owner, or for personal use with a
+                                                             # Claude subscription: CLAUDE_CODE_OAUTH_TOKEN=... (claude setup-token)
   ARP_WITH_KEY=1 modal deploy mimicplat/agent_app.py
   python -m mimicplat.cli workspace init --project P --repo .   # copy the repository into the workspace
   python -m mimicplat.cli ask --project P "find out why the last run diverged"
@@ -21,21 +22,23 @@ version runs the agent without workspace credentials and reaches the platform th
 
 from __future__ import annotations
 
+import os
+
 import modal
 
 WS = "/ws"
 ws_vol = modal.Volume.from_name("arp-workspaces", create_if_missing=True)
 image = (modal.Image.debian_slim(python_version="3.12").apt_install("git")
          .pip_install("claude-agent-sdk", "mcp>=1.2,<2", "modal==1.2.6", "numpy")
-         .env({"ARP_ROLE": "agent"})
+         .env({"ARP_ROLE": "agent", "ARP_WITH_KEY": os.environ.get("ARP_WITH_KEY", "0")})  # baked in, so the container
+         # sees the same value at import and declares the same secrets as the deploy did
          .add_local_python_source("mimicplat", "arp"))
 app = modal.App("mimicplat-agent", image=image)
 
 
 def _secrets():
-  """The Anthropic key secret. Deploy with ARP_WITH_KEY=1 once the owner has created it; without it the app still
+  """The Anthropic credential secret (an API key, or a subscription token for personal use). Deploy with ARP_WITH_KEY=1 once the owner has created it; without it the app still
   deploys, so the workspace tools work and agent_turn explains what is missing."""
-  import os
   return [modal.Secret.from_name("arp-anthropic")] if os.environ.get("ARP_WITH_KEY") == "1" else []
 
 RULES = """You are the research agent for the project "{project}" on the mimicplat experiment platform.
@@ -69,8 +72,9 @@ async def agent_turn(project: str, message: str, source: str = "user", max_budge
 
   from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, TextBlock, ToolUseBlock, query
 
-  if not os.environ.get("ANTHROPIC_API_KEY"):
-    msg = ("no Anthropic key: the account owner runs `modal secret create arp-anthropic ANTHROPIC_API_KEY=...` "
+  if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")):
+    msg = ("no Anthropic credential: the account owner runs `modal secret create arp-anthropic ANTHROPIC_API_KEY=...` "
+           "(or CLAUDE_CODE_OAUTH_TOKEN=... from `claude setup-token`) "
            "and redeploys with `ARP_WITH_KEY=1 modal deploy mimicplat/agent_app.py`")
     if os.path.isdir(f"{WS}/{project}"):
       _log(project, {"role": source, "text": message})

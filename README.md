@@ -74,7 +74,9 @@ the version that produced them.
 `mimicplat/agent_app.py` (Modal app `mimicplat-agent`) runs Claude through the Claude Agent SDK in a per-project
 workspace: a git checkout on the volume `arp-workspaces`, the usual coding tools plus the platform tools. Each
 `agent_turn` is one turn; the session resumes across turns, and when a run the agent started ends, the supervisor
-starts a turn with the result. It needs an Anthropic key, which only the account owner adds:
+starts a turn with the result. It needs an Anthropic credential, which only the account owner adds: an API key, or
+for personal use a Claude subscription token (`claude setup-token`, stored as `CLAUDE_CODE_OAUTH_TOKEN` in the same
+secret). Third-party products built on the Agent SDK must use API keys, so the subscription token is for your own use:
 
 ```bash
 modal secret create arp-anthropic ANTHROPIC_API_KEY=...
