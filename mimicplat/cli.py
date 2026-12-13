@@ -1,4 +1,4 @@
-"""mimicplat command line (needs the deployed app: `modal deploy mimicplat/modal_plat.py`).
+"""ARP command line (needs the deployed app: `modal deploy mimicplat/modal_plat.py`).
 
   python -m mimicplat.cli estimate  spec.json            # quote from measured history
   python -m mimicplat.cli calibrate spec.json --wait     # ~100 iterations on the target hardware, then a tight quote

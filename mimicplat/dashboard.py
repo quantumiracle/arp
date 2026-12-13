@@ -74,8 +74,8 @@ def build(registry: list[dict], status: dict, evals: list[dict], history: list[d
   med = f"{sorted(errs)[len(errs) // 2]:.0%}" if errs else "—"
   live = sum(1 for s in status.values() if s.get("state") in ("starting", "compiling", "running"))
   return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>mimicplat runs</title><style>{CSS}</style></head><body><div class="wrap">
-<header><h1>mimicplat · experiments</h1><p class="sub">Every run is quoted before launch and billed live by a supervisor in its cloud job, which stops it at the budget cap. Generated {time.strftime('%Y-%m-%d %H:%M')}.</p></header>
+<title>ARP runs</title><style>{CSS}</style></head><body><div class="wrap">
+<header><h1>ARP · experiments</h1><p class="sub">Every run is quoted before launch and billed live by a supervisor in its cloud job, which stops it at the budget cap. Generated {time.strftime('%Y-%m-%d %H:%M')}.</p></header>
 <div class="kpis"><div class="kpi"><div class="v">{len(registry)}</div><div class="l">runs on the platform</div></div>
 <div class="kpi"><div class="v">{live}</div><div class="l">running now</div></div>
 <div class="kpi"><div class="v">${spent:.2f}</div><div class="l">spent on the platform</div></div>

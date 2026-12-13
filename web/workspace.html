@@ -1,4 +1,4 @@
-<title>mimicplat Workspace</title>
+<title>ARP Workspace</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -201,7 +201,7 @@ tbody tr:hover td { background: var(--soft); }
 
 <div class="app">
   <header class="top">
-    <a class="brand" id="home" href="/home" title="Home">mimicplat</a>
+    <a class="brand" id="home" href="/home" title="Home">ARP</a>
     <div class="proj"><strong>Humanoid motion tracker</strong><span>Unitree G1 whole-body tracking</span></div>
     <div class="grow"></div>
     <div class="spend" aria-label="Project spend this month">
@@ -209,7 +209,7 @@ tbody tr:hover td { background: var(--soft); }
       <div class="bar"><i id="spentBar"></i></div>
     </div>
     <div class="ws" title="The project's CPU workspace runs the agent; GPU jobs run separately"><span class="dot" id="wsDot"></span><span id="wsText">Workspace running</span></div>
-    <span class="note">Prototype with figures from real runs</span>
+    <span class="note" id="demoNote"></span>
     <a class="btn ghost" id="signout" href="/">Sign out</a>
   </header>
 
@@ -363,6 +363,7 @@ function toast(text, undo) {
 }
 function runningCard(r) {
   const c = el('article', 'card');
+  c.title = 'Example run. A live run opens its own page with metrics, output and the eval score.';
   const head = el('div', 'actions'); head.append(el('span', 'pill run', 'Running'), el('span', 'who', r.gpu + ', ' + r.eta)); c.append(head, el('h3', '', r.title), el('p', 'muted', r.why));
   const m = el('div', 'meter'); const row = el('div', 'row'); row.append(el('span', '', `Spent ${usd(r.spent)}`), el('span', '', `stops at ${usd(r.cap)}`));
   const tr = el('div', 'track'); const f = el('div', 'fill'); f.style.width = Math.min(100, r.spent / r.cap * 100).toFixed(1) + '%'; tr.append(f, el('div', 'cap')); m.append(row, tr); c.appendChild(m);
@@ -372,6 +373,7 @@ function runningCard(r) {
     stop.dataset.armed = '1'; stop.textContent = 'Click again to stop'; setTimeout(() => { if (stop.isConnected) { delete stop.dataset.armed; stop.textContent = 'Stop run'; } }, 4000);
   });
   a.appendChild(stop); c.appendChild(a);
+  c.appendChild(el('p', 'note', 'Example run: the spend here is simulated and it has no detail page. In a live project, Open shows its metrics, output and eval score.'));
   return c;
 }
 function renderBoard() {
@@ -588,12 +590,12 @@ $('term').innerHTML = [
   '<span class="c"># CPU workspace for this project: repo, notes, and the agent. GPU jobs go through the platform.</span>',
   '<span class="g">ws@humanoid-tracker</span>:~/repo$ ls',
   'supermimic/  video2g1/  movens/  NOTES.md  experiments/',
-  '<span class="g">ws@humanoid-tracker</span>:~/repo$ mimicplat status',
+  '<span class="g">ws@humanoid-tracker</span>:~/repo$ arp status',
   'run                          state      it      cost   cap',
   'sonic-amass-shard2           running    -       $2.40  $6.00',
-  '<span class="g">ws@humanoid-tracker</span>:~/repo$ mimicplat quote experiments/distill.json',
+  '<span class="g">ws@humanoid-tracker</span>:~/repo$ arp quote experiments/distill.json',
   'distill: small on 8xH200, 3,000 it   $80 (P50) .. $110 (P90)   cap $130   memory fits',
-  '<span class="g">ws@humanoid-tracker</span>:~/repo$ mimicplat approve ap-1126-7c1e2a',
+  '<span class="g">ws@humanoid-tracker</span>:~/repo$ arp approve ap-1126-7c1e2a',
   '<span class="y">refused: approvals are made on the board by a project owner</span>',
   '<span class="g">ws@humanoid-tracker</span>:~/repo$ <span style="opacity:.7">▍</span>',
 ].join('\n');
@@ -648,6 +650,8 @@ function takeDraft() {
   }, 700);
   return true;
 }
+{ const n = $('demoNote'); const a = el('a', '', 'Open a live project'); a.href = '/app'; a.style.color = 'var(--accent)';
+  n.append('Example project with figures from past runs. ', a, '.'); }
 say('agent', 'Morning. Overnight, the SONIC run on AMASS shard 2 started and is about two thirds done. Two proposals are waiting on your board: a harder held-out set ($3 to $5) and a deeper decoder ($45 to $95, with a $1 calibration first). I would approve the held-out set first, since every later comparison depends on it.');
 render();
 takeDraft();

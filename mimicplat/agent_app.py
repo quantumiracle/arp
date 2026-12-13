@@ -41,7 +41,7 @@ def _secrets():
   deploys, so the workspace tools work and agent_turn explains what is missing."""
   return [modal.Secret.from_name("arp-anthropic")] if os.environ.get("ARP_WITH_KEY") == "1" else []
 
-RULES = """You are the research agent for the project "{project}" on the mimicplat experiment platform.
+RULES = """You are the research agent for the project "{project}" on the ARP experiment platform.
 The repository is your working directory. Work like a careful researcher: read the code and the notes in NOTES.md,
 change code, write small scripts, check them quickly on CPU, then run experiments with the run_command tool.
 - Every run needs a hard dollar cap and a keep rule: the eval result that would make it worth keeping.
@@ -146,8 +146,8 @@ def init_workspace(project: str, bundle: bytes, diff: str = "") -> dict:
     p = subprocess.run(["git", "-C", repo, "apply", "-"], input=diff.encode(), capture_output=True)
     if p.returncode:
       return {"project": project, "created": True, "note": "cloned; uncommitted changes did not apply: " + p.stderr.decode()[:300]}
-  subprocess.run(["git", "-C", repo, "config", "user.name", "mimicplat agent"], check=True)
-  subprocess.run(["git", "-C", repo, "config", "user.email", "agent@mimicplat.local"], check=True)
+  subprocess.run(["git", "-C", repo, "config", "user.name", "ARP agent"], check=True)
+  subprocess.run(["git", "-C", repo, "config", "user.email", "agent@arp.local"], check=True)
   if not os.path.exists(f"{repo}/NOTES.md"):
     open(f"{repo}/NOTES.md", "w").write(f"# {project}\n\nResearch notes kept by the agent.\n")
   ws_vol.commit()

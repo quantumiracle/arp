@@ -1,4 +1,4 @@
-# mimicplat
+# ARP platform (package `mimicplat`)
 
 An experiment platform prototype for motion-tracking training on Modal: every experiment is quoted before it runs,
 supervised and billed live while it runs, and stopped at its budget.
