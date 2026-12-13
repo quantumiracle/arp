@@ -16,7 +16,7 @@ from arp.plat import approvals, snapshot
 from arp.plat.cli import APP, P, _vol, _write_json
 from arp.plat.prices import GPUS, run_rate
 
-IMAGES = ("base", "supermimic")
+IMAGES = ("base", "torch", "supermimic")  # one run_cmd_<image> function each, in modal_plat.py
 
 
 def request(project: str, repo: str, command: str, cap_usd: float, reason: str, keep_if: str, image: str = "base",

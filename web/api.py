@@ -8,6 +8,7 @@ POST /api/stop      {"run": ID}
 POST /api/approve   {"id": ID, "approve": true|false}    the person's decision; approved command runs launch at once
 POST /api/ask       {"project": P, "message": text}      starts one agent turn, or queues it behind the running one
 POST /api/turn-stop {"project": P}                       asks the running agent turn to stop
+POST /api/new-project {"name": P, "repo_url": U, "ref": R, "auto_usd": A, "daily_usd": D}   budget + cloned workspace
 POST /api/exec      {"project": P, "command": C, "cwd": D}  one shell command in the agent's workspace
 POST /api/eval-decide {"id": ID, "approve": true|false}  the person's decision on a proposed eval change
 POST /api/eval-run  {"project": P, "name": N, "target": RUN}
@@ -154,6 +155,25 @@ def ask(name: str, message: str) -> dict:
     return {"project": name, "queued": turns.enqueue(name, "user", message)}
   call = modal.Function.from_name("mimicplat-agent", "agent_turn").spawn(name, message, "user")
   return {"project": name, "call_id": call.object_id}
+
+
+def new_project(name: str, repo_url: str, ref: str = "", auto_usd: float = 0.0, daily_usd: float = 20.0) -> dict:
+  """Create a project from a git URL: a budget it cannot exceed, and a workspace cloned on the platform.
+
+  Everything else a project needs — an image that can run that code, secrets, data, an eval — is reported by the
+  readiness checks rather than guessed at here.
+  """
+  name = (name or "").strip().lower()
+  if not name or not all(c.isalnum() or c in "-_" for c in name):
+    raise ValueError("a project name uses letters, digits, - and _")
+  if any(p["name"] == name for p in projects()):
+    raise ValueError(f"project {name} already exists")
+  approvals.set_policy(name, auto_usd=float(auto_usd), daily_usd=float(daily_usd))
+  out = modal.Function.from_name("mimicplat-agent", "init_workspace_url").remote(name, repo_url.strip(), ref.strip())
+  if out.get("error"):
+    raise ValueError(out["error"])
+  _cache.clear()
+  return dict(out, project=name, policy=approvals.policy(name))
 
 
 def turn_stop(name: str) -> dict:

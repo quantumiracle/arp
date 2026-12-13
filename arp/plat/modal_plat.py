@@ -30,11 +30,18 @@ from video2g1.modal_video import image as base_image  # noqa: E402
 ROOT = "/vol"
 P = f"{ROOT}/platform"
 image = base_image.add_local_python_source("arp")
-# Images a command run can use. "supermimic" is the robot workload's image; "base" is plain Python for anything else.
+# Images a command run can use. "supermimic" is the robot workload's image; "base" is plain Python for anything
+# else; "torch" is the starting point for someone else's repository — CUDA and torch are the slow part of an
+# install, so the image carries them and the run's own command installs that repository's requirements on top.
 IMAGES = {
   "supermimic": image,
   "base": modal.Image.debian_slim(python_version="3.12").apt_install("git").pip_install("numpy")
           .add_local_python_source("arp", "video2g1"),  # video2g1 only because this module imports it
+  "torch": modal.Image.debian_slim(python_version="3.11")
+           .apt_install("git", "git-lfs", "wget", "curl", "build-essential", "ffmpeg", "libgl1", "libglib2.0-0")
+           .pip_install("torch", "torchvision", "numpy", "scipy", "pillow", "tqdm", "einops", "huggingface_hub",
+                        "transformers", "accelerate", "safetensors")
+           .add_local_python_source("arp", "video2g1"),
 }
 vol = modal.Volume.from_name("supermimic-vol", create_if_missing=True)
 control = modal.Dict.from_name("mimicplat-control", create_if_missing=True)  # run id -> "stop" (the volume cannot reload
@@ -318,6 +325,13 @@ CMD_KW = dict(volumes={ROOT: vol}, timeout=24 * 3600, cpu=2.0, memory=8192)
 def run_cmd_base(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float = 15.0,
                  rules: list | None = None, tick: float = 15.0, wake_agent: bool = False, snapshot_path: str | None = None,
                  extra_env: dict | None = None):
+  return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick, wake_agent, snapshot_path, extra_env)
+
+
+@app.function(image=IMAGES["torch"], **CMD_KW)
+def run_cmd_torch(run_id: str, project: str, command: str, cap_usd: float, rate: float, stall_min: float = 15.0,
+                  rules: list | None = None, tick: float = 15.0, wake_agent: bool = False, snapshot_path: str | None = None,
+                  extra_env: dict | None = None):
   return _supervise_cmd(run_id, project, command, cap_usd, rate, stall_min, rules or [], tick, wake_agent, snapshot_path, extra_env)
 
 

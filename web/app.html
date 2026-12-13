@@ -175,6 +175,11 @@ tbody tr:hover td { background: var(--soft); }
 .act { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; display: flex; gap: 10px; align-items: center; font-size: 13px; background: var(--paper); }
 .act button { margin-left: auto; }
 .act.turn { border-color: var(--wait); background: var(--wait-wash); }
+/* new project */
+.newproj { display: flex; flex-direction: column; gap: 14px; max-width: 560px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; }
+.field input { font: inherit; font-size: 14px; font-weight: 400; padding: 9px 11px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); }
+.field .note { font-weight: 400; }
 /* setup checks */
 .checks { display: flex; flex-direction: column; gap: 10px; }
 .check { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
@@ -381,17 +386,58 @@ async function loadProjects() {
   const box = $('plist'); box.querySelectorAll('a').forEach((a) => a.remove());
   for (const p of ps) { const a = el('a', 'plink'); a.href = '/app?name=' + encodeURIComponent(p.name); if (p.name === name) a.setAttribute('aria-current', 'page');
     a.append(el('span', '', p.name), el('span', 'muted', String(p.runs))); box.appendChild(a); }
+  const add = el('a', 'plink'); add.href = '#'; add.append(el('span', '', '+ New project'), el('span', 'muted', ''));
+  add.addEventListener('click', (e) => { e.preventDefault(); toNewProject(); });
+  box.appendChild(add);
   const demo = el('a', 'plink'); demo.href = '/demo'; demo.append(el('span', 'muted', 'Example project'), el('span', 'muted', 'demo')); box.appendChild(demo);
   return true;
 }
 function noProjects() {
   setLive(true, 'Live, no project');
+  renderNewProject('The platform is up and answering — there is simply nothing set up to work on yet.');
+}
+
+// Starting a project from someone else's repository: a budget it cannot exceed, and a clone made on the platform
+// (no local checkout, which is what reproducing a paper wants). What the project still needs after this — an
+// image that can run the code, secrets, data, an eval — the board's readiness checks name, one by one.
+let newDraft = '';
+function renderNewProject(lede) {
   const mid = $('mid'); mid.textContent = '';
-  const b = block('No live project yet');
-  b.appendChild(el('p', 'note', 'The platform is up and answering — there is simply nothing set up to work on. A project is a name with a workspace for the agent, a budget and an eval. Run these in the ARP folder and it appears here, with its board and its agent.'));
-  const pre = el('pre', 'fix');
-  pre.textContent = '.venv/bin/python -m arp.plat.cli workspace init --project my-project --repo .\n.venv/bin/python -m arp.plat.cli policy my-project --auto 0.50 --daily 20';
-  b.appendChild(pre);
+  const b = block('New project');
+  if (lede) b.appendChild(el('p', 'note', lede));
+  const form = el('form', 'newproj');
+  const field = (label, id, placeholder, value, hint) => {
+    const w = el('label', 'field');
+    w.append(el('span', '', label));
+    const i = el('input'); i.id = id; i.placeholder = placeholder; i.value = value || ''; i.autocomplete = 'off';
+    w.appendChild(i);
+    if (hint) w.appendChild(el('span', 'note', hint));
+    return w;
+  };
+  form.append(
+    field('Name', 'npName', 'pyrua-repro', '', 'Letters, digits, - and _. It names the workspace, the budget and every run.'),
+    field('Repository', 'npUrl', 'https://github.com/owner/repo', '', 'A public https:// git URL, cloned on the platform.'),
+    field('Branch or tag', 'npRef', 'main (optional)', ''),
+    field('Auto-approve', 'npAuto', '0.50', '0.50', 'Runs at or below this start by themselves. 0 means every run waits for you.'),
+    field('Daily budget', 'npDaily', '20', '20', 'The most this project may have approved in a day, counted on caps.'));
+  const act = el('div', 'actions');
+  const go = el('button', 'btn primary', 'Create project'); go.type = 'submit';
+  const err = el('p', 'err');
+  act.appendChild(go);
+  if (newDraft) { const n = el('p', 'note', 'Your idea goes to the new project\'s agent: ' + short(newDraft, 90)); form.appendChild(n); }
+  form.append(act, err);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    go.disabled = true; go.textContent = 'Cloning…'; err.textContent = '';
+    try {
+      const r = await api('/api/new-project', {
+        name: $('npName').value, repo_url: $('npUrl').value, ref: $('npRef').value,
+        auto_usd: Number($('npAuto').value || 0), daily_usd: Number($('npDaily').value || 20) });
+      if (newDraft) { try { sessionStorage.setItem('arp-draft', JSON.stringify({ text: newDraft, at: Date.now() })); } catch (e2) {} }
+      location.href = '/app?name=' + encodeURIComponent(r.project);
+    } catch (e3) { err.textContent = e3.message; go.disabled = false; go.textContent = 'Create project'; }
+  });
+  b.appendChild(form);
   const row = el('div', 'actions');
   const a = el('a', 'btn ghost', 'Open the example project'); a.href = '/demo';
   row.appendChild(a); b.appendChild(row);
@@ -849,6 +895,7 @@ function showPane(n) {
 document.querySelectorAll('[data-pane]').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane)));
 function openRun(id) { view = 'run'; runId = id; render(); if (window.matchMedia('(max-width: 900px)').matches) showPane('mid'); $('mid').scrollTop = 0; }
 function toBoard() { view = 'board'; runId = null; render(); }
+function toNewProject(draft) { view = 'new'; runId = null; newDraft = draft || newDraft; renderNewProject(); showPane('mid'); }
 $('goChanges').addEventListener('click', () => { view = 'changes'; render(); showPane('mid'); });
 $('goNotes').addEventListener('click', () => { view = 'notes'; render(); showPane('mid'); });
 document.addEventListener('keydown', (e) => {
@@ -868,7 +915,8 @@ function render() {
   const busy = $('mid').querySelector('.confirm, select:focus, button:disabled');
   if (busy && render.lastView === view + runId) return;
   const y = $('mid').scrollTop;
-  ({ board: renderBoard, run: renderRun, changes: renderChanges, notes: renderNotes })[view]();
+  ({ board: renderBoard, run: renderRun, changes: renderChanges, notes: renderNotes, new: () => {} })[view]();  // the
+  // new-project form paints itself once: a poll must not wipe what is being typed into it
   if (render.lastView === view + runId) $('mid').scrollTop = y;
   render.lastView = view + runId;
 }
@@ -878,7 +926,9 @@ function poll(ms) { clearTimeout(timer); timer = setTimeout(async () => { if (!d
 function takeDraft() {
   let d = null;
   try { d = JSON.parse(sessionStorage.getItem('arp-draft') || 'null'); sessionStorage.removeItem('arp-draft'); } catch (e) {}
-  if (d && d.text && Date.now() - d.at < 10 * 60 * 1000) prefill(d.text);
+  if (!d || !d.text || Date.now() - d.at > 10 * 60 * 1000) return;
+  if (d.project === 'new') toNewProject(d.text);  // "New project" on the home page means exactly that
+  else prefill(d.text);
 }
 
 (async () => {

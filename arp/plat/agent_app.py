@@ -207,6 +207,37 @@ def init_workspace(project: str, bundle: bytes, diff: str = "") -> dict:
   return {"project": project, "created": True, "head": head}
 
 
+@app.function(volumes={WS: ws_vol}, timeout=1800)
+def init_workspace_url(project: str, url: str, ref: str = "") -> dict:
+  """Clone a public git URL into /ws/<project>/repo, for starting a project from someone else's repository.
+
+  init_workspace uploads a bundle of a checkout on the person's machine; this one needs no local copy, which is
+  what reproducing a paper wants. Public HTTPS only: the container has no credentials of the person's to lend.
+  """
+  import os
+  import subprocess
+  if not url.startswith("https://") or " " in url:
+    return {"error": "the repository must be a public https:// git URL"}
+  root, repo = f"{WS}/{project}", f"{WS}/{project}/repo"
+  ws_vol.reload()
+  if os.path.isdir(repo):
+    return {"project": project, "created": False, "note": "workspace already exists; the agent keeps working in it"}
+  os.makedirs(root, exist_ok=True)
+  cmd = ["git", "clone", "--depth", "50", *(["--branch", ref] if ref else []), url, repo]
+  p = subprocess.run(cmd, capture_output=True, text=True, timeout=1500)
+  if p.returncode:
+    return {"error": f"git clone failed: {(p.stderr or p.stdout)[-400:]}"}
+  subprocess.run(["git", "-C", repo, "config", "user.name", "ARP agent"], check=True)
+  subprocess.run(["git", "-C", repo, "config", "user.email", "agent@arp.local"], check=True)
+  if not os.path.exists(f"{repo}/NOTES.md"):
+    open(f"{repo}/NOTES.md", "w").write(
+      f"# {project}\n\nResearch notes kept by the agent.\n\nCloned from {url}{' at ' + ref if ref else ''}.\n")
+  ws_vol.commit()
+  head = subprocess.run(["git", "-C", repo, "log", "-1", "--oneline"], capture_output=True, text=True).stdout.strip()
+  files = sorted(os.listdir(repo))[:40]
+  return {"project": project, "created": True, "head": head, "url": url, "files": files}
+
+
 @app.function(volumes={WS: ws_vol}, timeout=180)
 def ws_exec(project: str, command: str, cwd: str = "", seconds: int = 120) -> dict:
   """Run one shell command in the workspace, for the person's terminal on the project page.
