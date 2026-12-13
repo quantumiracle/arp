@@ -173,6 +173,7 @@ tbody tr:hover td { background: var(--soft); }
 .msg.me .body { background: var(--accent-wash); padding: 8px 12px; border-radius: 10px; max-width: 90%; }
 .act { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; display: flex; gap: 10px; align-items: center; font-size: 13px; background: var(--paper); }
 .act button { margin-left: auto; }
+.act.turn { border-color: var(--wait); background: var(--wait-wash); }
 .composer { border-top: 1px solid var(--rule); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chips button { border: 1px solid var(--rule); background: var(--paper); border-radius: 14px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
@@ -664,6 +665,27 @@ function renderNotes() {
 
 // ---------- agent ----------
 const ROLE = { user: 'You', event: 'Platform', agent: 'Agent', tool: 'Tool', result: 'Turn ended', error: 'Error' };
+const dur = (s) => (s < 60 ? Math.max(0, Math.round(s)) + 's' : Math.floor(s / 60) + 'm' + String(Math.round(s % 60)).padStart(2, '0') + 's');
+
+// One turn runs at a time, so a turn is a thing with a state: how long it has been going, what it is doing now,
+// the cap it cannot exceed, and a way to stop it. The dollars it spent are only known when it ends (the agent's
+// cost arrives with the turn's result), so the bar shows the cap and the last turn's cost sits in the header.
+function turnBar(turn, queued) {
+  const a = el('div', 'act turn');
+  a.append(el('span', 'dot run'),
+    el('span', '', `${turn.stop_asked ? 'Stopping' : 'Working'} ${dur(Date.now() / 1000 - turn.started)} · ${turn.tools || 0} tool call${turn.tools === 1 ? '' : 's'} · ${turn.note || 'thinking'} · cap ${usd(turn.cap_usd)}`));
+  if (queued) a.appendChild(el('span', 'note', `${queued} message${queued > 1 ? 's' : ''} waiting`));
+  if (turn.stop_asked) { a.appendChild(el('span', 'note', 'finishing the step it started')); return a; }
+  const stop = el('button', 'btn ghost', 'Stop'); stop.type = 'button';
+  stop.title = 'Stops the turn between steps: a tool call already running finishes first, and anything queued behind it is dropped.';
+  stop.addEventListener('click', async () => {
+    stop.disabled = true; stop.textContent = 'Stopping…'; $('askErr').textContent = '';
+    try { await api('/api/turn-stop', { project: name }); poll(2000); }
+    catch (e) { $('askErr').className = 'err'; $('askErr').textContent = e.message; stop.disabled = false; stop.textContent = 'Stop'; }
+  });
+  a.appendChild(stop);
+  return a;
+}
 function renderAgent() {
   const ws = data.workspace, feed = $('feed');
   const stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
@@ -672,10 +694,15 @@ function renderAgent() {
   $('send').disabled = false;
   const rows = ws.transcript || [];
   const last = rows[rows.length - 1];
-  const working = last && ['user', 'event', 'tool', 'agent'].includes(last.role);
+  const turn = data.turn;
   if (last && last.t > waitingSince) waitingSince = 0;
+  if (turn) waitingSince = 0;  // the turn itself is now the signal, not the guess from the last row
   const live = data.runs.filter((r) => ACTIVE.has(r.state)).length, asks = data.pending.length + data.eval_pending.length;
-  $('agentState').textContent = working || waitingSince ? 'Working' : (live ? `Watching ${live} run${live > 1 ? 's' : ''}` : 'Idle') + (asks ? `, ${asks} waiting for you` : '');
+  const lastCost = rows.filter((r) => r.role === 'result' && r.cost_usd != null).pop();
+  $('agentState').textContent = turn ? `Working ${dur(Date.now() / 1000 - turn.started)}`
+    : (live ? `Watching ${live} run${live > 1 ? 's' : ''}` : 'Idle') + (asks ? `, ${asks} waiting for you` : '')
+      + (lastCost ? `, last turn ${usd(lastCost.cost_usd)}` : '');
+  $('send').textContent = turn ? 'Queue' : 'Send';
   if (!rows.length) feed.appendChild(el('p', 'note', 'No conversation yet. Ask the agent to look at the repository or plan the next run.'));
   for (const r of rows.slice(-120)) {
     if (r.role === 'tool' || r.role === 'result' || r.role === 'event') {
@@ -686,7 +713,8 @@ function renderAgent() {
     const m = el('div', 'msg' + (r.role === 'user' ? ' me' : '') + (r.role === 'error' ? ' error' : ''));
     m.append(el('span', 'from', `${ROLE[r.role] || r.role}, ${ago(r.t)}`), r.role === 'user' ? el('div', 'body', r.text) : markdown(r.text)); feed.appendChild(m);
   }
-  if (working || waitingSince) { const w = el('div', 'thinking'); w.append(el('i'), el('i'), el('i'), el('span', '', ' working in the workspace')); feed.appendChild(w); }
+  if (turn) feed.appendChild(turnBar(turn, data.turn_queued));
+  else if (waitingSince) { const w = el('div', 'thinking'); w.append(el('i'), el('i'), el('i'), el('span', '', ' starting the turn')); feed.appendChild(w); }
   if (stick || waitingSince) feed.scrollTop = feed.scrollHeight;
   renderTerm(ws);
 }
@@ -701,12 +729,14 @@ async function send(text) {
   text = text.trim(); if (!text || !data?.workspace?.exists) return;
   const b = $('send'); b.disabled = true; b.textContent = 'Sending…'; $('askErr').textContent = '';
   try {
-    await api('/api/ask', { project: name, message: text }); $('ask').value = '';
-    waitingSince = Date.now() / 1000; renderAgent();
+    const r = await api('/api/ask', { project: name, message: text }); $('ask').value = '';
+    if (!r.queued) waitingSince = Date.now() / 1000;
+    renderAgent();
     const m = el('div', 'msg me'); m.append(el('span', 'from', 'You, just now'), el('div', 'body', text)); $('feed').insertBefore(m, $('feed').lastChild);
+    if (r.queued) { $('askErr').className = 'note'; $('askErr').textContent = `Waiting behind the turn running now (${r.queued} in the queue). The agent picks it up when that turn ends.`; }
     poll(3000);
-  } catch (e) { $('askErr').textContent = e.message; }
-  b.disabled = false; b.textContent = 'Send';
+  } catch (e) { $('askErr').className = 'err'; $('askErr').textContent = e.message; }
+  b.disabled = false; b.textContent = data?.turn ? 'Queue' : 'Send';
 }
 function prefill(text) { showPane('right'); setAgentView(false); $('ask').value = text; $('ask').focus(); }
 $('form').addEventListener('submit', (e) => { e.preventDefault(); send($('ask').value); });
@@ -750,7 +780,7 @@ function render() {
   if (render.lastView === view + runId) $('mid').scrollTop = y;
   render.lastView = view + runId;
 }
-function poll(ms) { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await load(); poll(waitingSince ? 3000 : 10000); }, ms); }
+function poll(ms) { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await load(); poll(waitingSince || data?.turn ? 3000 : 10000); }, ms); }
 
 // A draft started on the home page lands in the agent box, ready to send.
 function takeDraft() {

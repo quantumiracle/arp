@@ -11,6 +11,11 @@ tools and the platform tools (run_command, status, logs, ...), and stops. The co
 (session state lives on the workspace volume). When a command run the agent started ends, the supervisor calls
 agent_turn with what happened, so the agent picks up the result without anyone polling.
 
+One turn at a time per project (mimicplat/turns.py): a turn edits the workspace checkout and spends money, so a
+second one would work from a half-finished tree. Messages that arrive while a turn runs are queued and the turn
+drains them when it ends. The person can stop a running turn from the page; it stops between steps, and stopping
+drops whatever was queued behind it.
+
 Workspace volume "arp-workspaces": /ws/<project>/repo (git checkout), /ws/<project>/agent/ (session id, transcript),
 /ws/<project>/claude/ (Agent SDK state). Kept apart from the training volume, which is near its file-count limit.
 
@@ -25,6 +30,8 @@ from __future__ import annotations
 import os
 
 import modal
+
+from mimicplat import turns
 
 WS = "/ws"
 ws_vol = modal.Volume.from_name("arp-workspaces", create_if_missing=True)
@@ -93,6 +100,10 @@ async def agent_turn(project: str, message: str, source: str = "user", max_budge
   repo, sid_file = f"{root}/repo", f"{root}/agent/session.txt"
   if not os.path.isdir(repo):
     return {"error": f"no workspace for {project}; run `mimicplat.cli workspace init` first"}
+  if turns.claim(project, source, message, max_budget_usd) is None:  # another turn holds the project
+    n = turns.enqueue(project, source, message)
+    _log(project, {"role": "event", "text": f"queued behind the running turn ({n} waiting)"})
+    return {"project": project, "queued": n}
   resume = open(sid_file).read().strip() if os.path.exists(sid_file) else None
   _log(project, {"role": source, "text": message})
   options = ClaudeAgentOptions(
@@ -110,21 +121,59 @@ async def agent_turn(project: str, message: str, source: str = "user", max_budge
     model=model,
     env={"CLAUDE_CONFIG_DIR": f"{root}/claude", "ARP_PROJECT": project, "ARP_ROLE": "agent"},
   )
+  import asyncio
   final, cost, sid, subtype = "", None, resume, ""
-  try:
-    async for m in query(prompt=message, options=options):
+  prog = {"tools": 0, "note": "thinking"}
+  agen = query(prompt=message, options=options)
+
+  async def consume():
+    nonlocal final, cost, sid, subtype
+    async for m in agen:
       if isinstance(m, AssistantMessage):
         for b in m.content:
           if isinstance(b, TextBlock) and b.text.strip():
             _log(project, {"role": "agent", "text": b.text})
-            final = b.text
+            final, prog["note"] = b.text, "writing"
           elif isinstance(b, ToolUseBlock):
             _log(project, {"role": "tool", "name": b.name, "input": {k: str(v)[:300] for k, v in (b.input or {}).items()}})
+            prog.update(tools=prog["tools"] + 1, note=b.name.replace("mcp__mimicplat__", ""))
       elif isinstance(m, ResultMessage):
         sid, cost, subtype = m.session_id, m.total_cost_usd, m.subtype
+
+  # The claim is kept fresh and the stop request read on their own clock, not when the next message happens to
+  # arrive: a single model reply or tool call can take minutes, and a Stop the person clicked has to land in seconds.
+  task, stopped = asyncio.create_task(consume()), False
+  try:
+    while True:
+      done, _ = await asyncio.wait({task}, timeout=3)
+      if done:
+        await task  # re-raises whatever the turn failed with
+        break
+      turns.touch(project, **prog)
+      if turns.stop_requested(project):
+        stopped, subtype = True, "stopped_by_user"
+        task.cancel()
+        break
+  except asyncio.CancelledError:
+    stopped, subtype = True, "stopped_by_user"
   except Exception as e:  # a failed turn is reported, never swallowed
     _log(project, {"role": "error", "text": repr(e)[:500]})
     subtype = subtype or "error"
+  finally:
+    task.cancel()
+    for shut in (task, agen.aclose()):
+      try:
+        await shut
+      except (asyncio.CancelledError, Exception):
+        pass
+    turns.release(project)
+  if stopped:
+    dropped = [turns.dequeue(project) for _ in range(turns.queued(project))]
+    _log(project, {"role": "event", "text": "Stopped by you." + (f" {len(dropped)} queued message(s) dropped." if dropped else "")})
+  else:
+    nxt = turns.dequeue(project)  # the messages that arrived while this turn ran
+    if nxt:
+      modal.Function.from_name("mimicplat-agent", "agent_turn").spawn(project, nxt["message"], nxt["source"])
   if sid:
     os.makedirs(os.path.dirname(sid_file), exist_ok=True)
     open(sid_file, "w").write(sid)

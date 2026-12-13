@@ -6,7 +6,8 @@ GET  /api/logs?run=ID              last lines of a run's output
 GET  /api/metrics?run=ID           metrics the run reported with arp.log, per metric
 POST /api/stop      {"run": ID}
 POST /api/approve   {"id": ID, "approve": true|false}    the person's decision; approved command runs launch at once
-POST /api/ask       {"project": P, "message": text}      starts one agent turn in the background
+POST /api/ask       {"project": P, "message": text}      starts one agent turn, or queues it behind the running one
+POST /api/turn-stop {"project": P}                       asks the running agent turn to stop
 POST /api/eval-decide {"id": ID, "approve": true|false}  the person's decision on a proposed eval change
 POST /api/eval-run  {"project": P, "name": N, "target": RUN}
 """
@@ -17,7 +18,7 @@ import time
 
 import modal
 
-from mimicplat import approvals, commands, evals
+from mimicplat import approvals, commands, evals, turns
 from mimicplat.cli import P, _list, _read_many
 
 _cache: dict = {}
@@ -65,7 +66,8 @@ def project(name: str) -> dict:
                  command=c["definition"]["command"], metric=c["definition"]["metric"], higher_is_better=c["definition"]["higher_is_better"])
              for c in evals.pending(name)]
   return dict(name=name, runs=runs, pending=pend, policy=approvals.policy(name), committed=approvals.committed(name),
-              workspace=ws, evals=evals.registry(name), eval_pending=ev_pend, eval_results=evals.results(name), fetched_at=time.time())
+              workspace=ws, evals=evals.registry(name), eval_pending=ev_pend, eval_results=evals.results(name),
+              turn=turns.live(name), turn_queued=turns.queued(name), fetched_at=time.time())
 
 
 def logs(run: str) -> dict:
@@ -101,5 +103,11 @@ def eval_run(name: str, ev: str, target: str) -> dict:
 
 
 def ask(name: str, message: str) -> dict:
+  if turns.live(name):  # one turn at a time; the running turn picks this up when it ends
+    return {"project": name, "queued": turns.enqueue(name, "user", message)}
   call = modal.Function.from_name("mimicplat-agent", "agent_turn").spawn(name, message, "user")
   return {"project": name, "call_id": call.object_id}
+
+
+def turn_stop(name: str) -> dict:
+  return turns.request_stop(name)

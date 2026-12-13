@@ -83,8 +83,19 @@ diagnose, report), with guardrails only where money is spent and results are jud
    `evals list`. Tested on CPU: registration, scoring a finished run (1.0, best) and a diverged run (0.0), agent
    proposal pending and its self-approval refused, rejection from the web page, scoring from the web page.
 
+6. Done: turn control (`mimicplat/turns.py`). One turn at a time per project, claimed atomically, because a second
+   turn would work from the same half-finished checkout; messages that arrive during a turn are queued and the
+   running turn drains them when it ends; the person can stop a turn from the page, which also drops the queue.
+   A heartbeat task keeps the claim fresh and reads the stop request every three seconds, independent of the SDK's
+   message stream, so a stop lands while the agent is mid-step instead of whenever the next message happens to
+   arrive, and a container that dies leaves a claim that goes stale rather than blocking the project forever.
+   Tested against the live agent: a second message queued, a stop honoured six seconds later, the claim cleared.
+   Found while testing: deleting a key from the Modal Dict inside the agent container did not take effect (a
+   finished turn kept looking live), so turns.py clears keys by writing an empty value, which always worked.
+
 Open: an authenticated platform API so the agent container needs no Modal credentials; an interactive terminal into
-the workspace; pruning `supermimic-vol`; a real agent turn once the owner adds the Anthropic key.
+the workspace; pruning `supermimic-vol`; the agent's cost while a turn is in flight — the Agent SDK reports cost
+only in the turn's result, so the page shows elapsed time, tool calls and the cap, and the cost when the turn ends.
 
 Found while testing: the volume `supermimic-vol` is at 90% of its inode limit (450k of 500k files); new files
 will fail at the limit. Platform runs should write few, larger files, and old run folders need pruning or a new
