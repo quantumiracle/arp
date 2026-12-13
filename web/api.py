@@ -41,6 +41,8 @@ def projects() -> list[dict]:
     p = out.setdefault(r["project"], {"name": r["project"], "runs": 0, "last": 0})
     p["runs"] += 1
     p["last"] = max(p["last"], r.get("created", 0))
+  for name in approvals.known_projects():  # a project with a budget but no runs yet is still a project
+    out.setdefault(name, {"name": name, "runs": 0, "last": 0})
   return sorted(out.values(), key=lambda p: -p["last"])
 
 

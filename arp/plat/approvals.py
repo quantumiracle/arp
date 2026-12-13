@@ -44,6 +44,12 @@ def set_policy(project: str, **kw) -> dict:
   return p
 
 
+def known_projects() -> list[str]:
+  """Every project that has a budget, including one that has not run anything yet: going by the run registry
+  alone would leave a project created a minute ago invisible to the page that just created it."""
+  return sorted(k for k, _ in _d(POLICY).items())
+
+
 def committed(project: str) -> dict:
   """Caps approved today and this month (UTC)."""
   led = _d(LEDGER).get(project) or {}
