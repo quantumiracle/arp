@@ -1,0 +1,248 @@
+<title>How ARP Runs a Project</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* An explainer, not a screen: what happens between asking the agent for an experiment and reading its score,
+   and which of those steps a person has to be present for. Same tokens as the workspace page. */
+:root {
+  --paper: #eef1f4; --panel: #ffffff; --ink: #121a24; --muted: #566273; --rule: #d5dbe2; --soft: #e6eaef;
+  --accent: #2447c9; --accent-wash: #e3e9fb; --pass: #17804f; --pass-wash: #e2f3ea;
+  --stop: #b42318; --wait: #9a5b00; --wait-wash: #fbefd9;
+  --font: "Schibsted Grotesk", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2735;
+    --accent: #8ba4ff; --accent-wash: #1b2540; --pass: #5fc08a; --pass-wash: #14301f;
+    --stop: #f2877b; --wait: #f0b45c; --wait-wash: #3a2c14;
+    color-scheme: dark;
+  }
+}
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); line-height: 1.65; }
+main { max-width: 820px; margin: 0 auto; padding: 48px max(16px, env(safe-area-inset-left, 0px)) 96px; }
+h1 { font-size: 34px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 10px; }
+h2 { font-size: 21px; letter-spacing: -0.01em; margin: 44px 0 10px; }
+h3 { font-size: 15px; margin: 26px 0 6px; }
+p, li { color: var(--ink); }
+.lede { font-size: 17px; color: var(--muted); margin: 0 0 8px; }
+.note { color: var(--muted); font-size: 14px; }
+code, .mono { font-family: var(--mono); font-size: 0.9em; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent); }
+figure { margin: 28px 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; padding: 18px 14px 10px; }
+figure svg { display: block; width: 100%; height: auto; }
+figcaption { color: var(--muted); font-size: 13px; padding: 6px 6px 2px; }
+.box { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 18px; margin: 18px 0; }
+.box.warn { border-color: var(--wait); background: var(--wait-wash); }
+table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+td:first-child { white-space: nowrap; }
+ol.steps { padding-left: 0; list-style: none; counter-reset: s; }
+ol.steps > li { counter-increment: s; position: relative; padding: 0 0 2px 44px; margin: 0 0 20px; }
+ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 2px; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent-wash); color: var(--accent); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+ol.steps h3 { margin: 0 0 4px; font-size: 16px; }
+.who { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 10px; margin-left: 8px; vertical-align: 2px; }
+.who.p { background: var(--wait-wash); color: var(--wait); }
+.who.a { background: var(--accent-wash); color: var(--accent); }
+.who.s { background: var(--pass-wash); color: var(--pass); }
+hr { border: 0; border-top: 1px solid var(--rule); margin: 40px 0; }
+svg text { font-family: var(--font); fill: var(--ink); }
+svg .lbl { fill: var(--muted); font-size: 12px; }
+svg .sub { fill: var(--muted); font-size: 12px; }
+svg .ttl { font-size: 14px; font-weight: 700; }
+</style>
+
+<main>
+<p class="lede">ARP · how a project actually runs</p>
+<h1>The agent does the work. You keep the money and the judgement.</h1>
+<p>Everything below exists to make that split real rather than polite. The agent can read, write, commit and
+propose for as long as it likes without asking anyone. The moment something would <em>spend</em>, the request
+leaves the agent's hands: it lands on your board with a hard dollar cap, the exact code frozen, and the rule that
+would make the result worth keeping. Nothing starts on the agent's say-so unless you set a limit that says it may.</p>
+
+<figure>
+<svg viewBox="0 0 880 600" role="img" aria-label="The loop: you message the agent, the agent proposes a run, the policy sends it either to your board or straight to the machines, a supervisor runs it under a cap, and the result wakes the next agent turn.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <g color="var(--muted)" stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M225 40 H390"/>
+    <path d="M512 64 V91"/>
+    <path d="M510 161 V187"/>
+    <path d="M330 240 H190 V283"/>
+    <path d="M690 240 H778 V283"/>
+    <path d="M180 349 C180 374 300 376 320 383"/>
+    <path d="M778 349 C778 374 700 376 700 383"/>
+    <path d="M510 448 V469"/>
+    <path d="M690 501 H826 C856 501 856 40 634 40"/>
+    <path d="M330 501 H242" stroke-dasharray="5 4"/>
+  </g>
+  <g>
+    <rect x="65" y="16" width="160" height="48" rx="10" fill="var(--wait-wash)" stroke="var(--wait)"/>
+    <text class="ttl" x="145" y="38" text-anchor="middle">You</text>
+    <text class="sub" x="145" y="55" text-anchor="middle">ask · approve · stop</text>
+
+    <rect x="394" y="16" width="236" height="48" rx="10" fill="var(--accent-wash)" stroke="var(--accent)"/>
+    <text class="ttl" x="512" y="38" text-anchor="middle">Agent turn</text>
+    <text class="sub" x="512" y="55" text-anchor="middle">one at a time, in the workspace</text>
+
+    <rect x="370" y="95" width="280" height="66" rx="10" fill="var(--panel)" stroke="var(--rule)"/>
+    <text class="ttl" x="510" y="120" text-anchor="middle">run_command</text>
+    <text class="sub" x="510" y="140" text-anchor="middle">frozen code · cap · keep rule</text>
+    <text class="sub" x="510" y="155" text-anchor="middle">stop rules</text>
+
+    <rect x="330" y="191" width="360" height="60" rx="10" fill="var(--panel)" stroke="var(--rule)"/>
+    <text class="ttl" x="510" y="215" text-anchor="middle">Policy</text>
+    <text class="sub" x="510" y="235" text-anchor="middle">cap within auto-approve, and within today's budget?</text>
+
+    <rect x="70" y="287" width="220" height="62" rx="10" fill="var(--wait-wash)" stroke="var(--wait)"/>
+    <text class="ttl" x="180" y="312" text-anchor="middle">Your board</text>
+    <text class="sub" x="180" y="331" text-anchor="middle">approve or reject</text>
+
+    <rect x="698" y="287" width="160" height="62" rx="10" fill="var(--panel)" stroke="var(--rule)"/>
+    <text class="ttl" x="778" y="312" text-anchor="middle">Starts at once</text>
+    <text class="sub" x="778" y="331" text-anchor="middle">charged to the day</text>
+
+    <rect x="324" y="383" width="372" height="65" rx="10" fill="var(--panel)" stroke="var(--rule)"/>
+    <text class="ttl" x="510" y="408" text-anchor="middle">Supervised run</text>
+    <text class="sub" x="510" y="428" text-anchor="middle">kills on cap, stall, non-finite, your stop rule</text>
+
+    <rect x="330" y="473" width="360" height="56" rx="10" fill="var(--pass-wash)" stroke="var(--pass)"/>
+    <text class="ttl" x="510" y="497" text-anchor="middle">Result</text>
+    <text class="sub" x="510" y="515" text-anchor="middle">state · metrics · outputs · what it cost</text>
+
+    <rect x="46" y="473" width="196" height="56" rx="10" fill="var(--panel)" stroke="var(--rule)" stroke-dasharray="4 3"/>
+    <text class="ttl" x="144" y="497" text-anchor="middle">Eval</text>
+    <text class="sub" x="144" y="515" text-anchor="middle">frozen code, scores the run</text>
+  </g>
+  <g class="lbl">
+    <text x="307" y="32" text-anchor="middle">ask, or a run ends</text>
+    <text x="258" y="234" text-anchor="middle">above the limit</text>
+    <text x="736" y="234" text-anchor="middle">within it</text>
+    <text x="760" y="462" text-anchor="middle">wakes the next turn</text>
+  </g>
+</svg>
+<figcaption>One project's loop. The only arrow a person must be standing on is the left one.</figcaption>
+</figure>
+
+<h2>What a project is</h2>
+<p>A project is a name with six things attached to it. Everything on this page is scoped to that name, so two
+projects never share a budget, a workspace or an eval.</p>
+
+<table>
+  <tr><th>Piece</th><th>What it holds</th><th>Where it lives</th></tr>
+  <tr><td>Workspace</td><td>A git checkout the agent works in, plus its conversation and notes</td><td>Volume <code>arp-workspaces</code>, <code>/ws/&lt;project&gt;</code></td></tr>
+  <tr><td>Snapshots</td><td>The exact code of every run, frozen when approval was asked for</td><td>Volume, <code>projects/&lt;p&gt;/snapshots/</code></td></tr>
+  <tr><td>Registry</td><td>One record per run: command, hardware, cap, rules, commit, approver</td><td>Volume, <code>projects/&lt;p&gt;/registry/</code></td></tr>
+  <tr><td>Policy</td><td>Auto-approve limit, daily and monthly budgets</td><td>Dict <code>mimicplat-policy</code></td></tr>
+  <tr><td>Ledger</td><td>What has been committed today and this month</td><td>Dict <code>mimicplat-ledger</code></td></tr>
+  <tr><td>Evals</td><td>The fixed tests that decide which results count, with their history</td><td>Dict <code>mimicplat-evals</code></td></tr>
+</table>
+
+<h2>The loop, step by step</h2>
+
+<ol class="steps">
+<li>
+  <h3>You say something, or a run ends<span class="who p">you</span><span class="who s">platform</span></h3>
+  <p>Both start the same thing: one agent turn. You type in the project page; when a run the agent started
+  finishes, the supervisor starts a turn by itself with how it ended, so the agent picks up its own result without
+  anyone watching the clock.</p>
+</li>
+<li>
+  <h3>Exactly one turn runs at a time<span class="who a">agent</span></h3>
+  <p>A turn edits the project's checkout and spends money, so a second one would work from a half-finished tree.
+  The project is claimed for the length of the turn; anything that arrives meanwhile waits in a queue the turn
+  drains when it ends. The page shows the turn while it works — how long, how many tool calls, what it is doing,
+  its cap — and a Stop that lands within seconds and drops what was queued behind it.</p>
+</li>
+<li>
+  <h3>The agent proposes by calling the tool, not by asking<span class="who a">agent</span></h3>
+  <p>There is no "shall I run this?" step in words. The agent calls <code>run_command</code> with the command, a
+  hard dollar cap, the keep rule (the result that would make it worth keeping) and any stop rules it can predict,
+  for example <code>loss &gt; 2.0</code>. At that moment the repository is tarred and written to the volume, with
+  the commit and any uncommitted diff. The approval that follows covers that frozen code, not whatever the
+  repository says later.</p>
+</li>
+<li>
+  <h3>The policy decides whether you are needed<span class="who s">platform</span></h3>
+  <p>A cap at or below the project's auto-approve limit, with today's and this month's committed caps still inside
+  their budgets, starts at once. Anything else becomes a pending request on your board. The default auto-approve
+  limit is <code>$0.00</code>: until you raise it, every run is yours to approve.</p>
+  <p class="note">The ledger is charged the <em>cap</em> the moment an approval is granted, not what the run ends
+  up costing. A budget that counted actual spend could be blown through by ten runs approved in the same minute.</p>
+</li>
+<li>
+  <h3>You approve on the board<span class="who p">you</span></h3>
+  <p>Each card carries the command, the hardware, the cap, the reason, the keep rule and why the policy is asking.
+  Approve, reject, or send the question back to the agent. The agent cannot approve: it has no tool for it, the
+  CLI calls are blocked, and the approval store refuses anything running as the agent.</p>
+</li>
+<li>
+  <h3>The run executes under a supervisor<span class="who s">platform</span></h3>
+  <p>The frozen snapshot is unpacked on a fresh machine and the command runs. A supervisor watches every fifteen
+  seconds and kills it on any of five grounds: the spend passes the cap, no output or metric for fifteen minutes,
+  a metric comes back non-finite, one of the stop rules is broken, or you pressed Stop. The script reports
+  progress with <code>arp.log(step, loss=…)</code> and writes anything worth keeping to <code>arp.out_dir()</code>.</p>
+</li>
+<li>
+  <h3>The result lands in three places<span class="who s">platform</span></h3>
+  <p>The run's status (how it ended, the metric curve, the files it produced, what it actually cost) goes on the
+  volume, the run page draws it live, and — if the agent started the run — a new turn begins with the ending in
+  it. That is the loop closing: propose, spend, learn, propose again, with you standing on exactly one arrow.</p>
+</li>
+<li>
+  <h3>An eval, not a training curve, decides what counts<span class="who p">you</span><span class="who a">agent</span></h3>
+  <p>A project registers named evals: a command, the metric it reports, and which direction is better. The eval's
+  code is frozen when it is proposed, and scoring a run executes that frozen copy against the run's outputs, so no
+  later edit — the agent's included — can change how old results are judged. The agent may propose an eval or a
+  change to one; a person approves it, and every version is kept. The results table shows each run's score per
+  eval, with the best in green.</p>
+</li>
+</ol>
+
+<h2>Your two side doors</h2>
+<p>Besides the board, the project page gives you two ways in that do not go through the agent at all.</p>
+<p><strong>Stop.</strong> Any running run can be stopped from its card; any running agent turn can be stopped from
+the agent panel.</p>
+<p><strong>The workspace shell.</strong> The Workspace tab is a real terminal in the same checkout the agent works
+in — <code>git log</code>, <code>ls</code>, <code>python</code>, whatever. Each command runs in its own container
+against the volume, so the directory carries over between commands but exported variables and background jobs do
+not. Experiments still belong in <code>run_command</code>, where they have a cap and a supervisor.</p>
+
+<h2>What the agent cannot do</h2>
+<ul>
+<li>Approve spending, its own or anyone's.</li>
+<li>Change the budget policy.</li>
+<li>Approve an eval change, including one it proposed.</li>
+<li>Run a command without a positive cap, or outside the frozen snapshot it asked about.</li>
+</ul>
+
+<div class="box warn">
+<p><strong>The honest gap.</strong> Those four are enforced by the tools the agent has, by blocked shell commands,
+and by the stores refusing calls that run as the agent. But the agent's container holds the platform's own
+credentials, so code it writes could in principle reach the approval store directly. It is a speed bump, not a
+wall. Closing it means running the agent without those credentials and giving it an authenticated API instead —
+the next real piece of work on this platform.</p>
+</div>
+
+<hr>
+<h2>Where each piece lives</h2>
+<table>
+  <tr><th>File</th><th>Does</th></tr>
+  <tr><td><code>mimicplat/commands.py</code></td><td>Freeze the code, quote it, ask for approval, launch what was approved</td></tr>
+  <tr><td><code>mimicplat/approvals.py</code></td><td>The policy gate, the ledger, approve and reject, one-time use of a grant</td></tr>
+  <tr><td><code>mimicplat/modal_plat.py</code></td><td>The machines and the supervisor: the five stop reasons, status, waking the agent</td></tr>
+  <tr><td><code>mimicplat/agent_app.py</code></td><td>One agent turn, the workspace, the workspace shell</td></tr>
+  <tr><td><code>mimicplat/turns.py</code></td><td>One turn at a time: the claim, the queue, the stop</td></tr>
+  <tr><td><code>mimicplat/evals.py</code></td><td>Named evals, frozen per proposal, scored against a run's outputs</td></tr>
+  <tr><td><code>mimicplat/mcp_server.py</code></td><td>The platform tools the agent is given</td></tr>
+  <tr><td><code>web/app.html</code>, <code>web/api.py</code></td><td>The project page: board, lineage, run detail, agent, shell</td></tr>
+</table>
+<p class="note">Prototype. The Python package and the Modal resources still carry the old working name
+<code>mimicplat</code>; renaming them would abandon the stores that hold approvals, the policy, the ledger and the
+eval registry.</p>
+</main>

@@ -4,6 +4,7 @@
   /home       researcher home: today's research feed, projects, start an experiment
   /app        project workspace
   /about      public product page
+  /flow       how a project runs: the management loop, explained
   /api/feed   today's feed as JSON (web/feed.py, cached 30 min)
   /p          live project page (real runs, approvals, agent workspace); data from /api/* in web/api.py
               Live data needs modal: run this server with the ARP virtualenv, `.venv/bin/python web/serve.py`.
@@ -26,12 +27,14 @@ WEB = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(WEB))
 sys.path.insert(0, str(WEB.parent))  # the mimicplat package, for live data
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8800
-ROUTES = {"": "login.html", "login": "login.html", "home": "home.html", "app": "app.html", "demo": "workspace.html", "about": "landing.html"}
+ROUTES = {"": "login.html", "login": "login.html", "home": "home.html", "app": "app.html", "demo": "workspace.html",
+          "about": "landing.html", "flow": "flow.html"}
 REDIRECTS = {"p": "/app"}  # the old live project page; /app is now the live workspace
 PAGES = [
   ("app.html", "Workspace (live)", "Daily project screen on live platform data: lineage, approvals, results by eval, run metrics, the real agent.", "local only"),
   ("workspace.html", "Workspace (example)", "The same screen with figures from the PinTracker runs, shown when no live project exists.",
    "https://claude.ai/artifact/ChByxyYo4R8HCXDB9fYPuq"),
+  ("flow.html", "How a project runs", "The management loop end to end: who proposes, who approves, what the supervisor kills, what an eval decides.", "local only"),
   ("landing.html", "Landing page", "Public page: what the platform does, receipts from real runs, the cost estimator and quote requests.",
    "https://claude.ai/artifact/ALGeTP82SjddtvvWkjPB4M"),
   ("home.html", "Home", "After sign-in: today's papers, models, Spaces, datasets and repos, your projects, and a box to start an experiment.", "local only"),
