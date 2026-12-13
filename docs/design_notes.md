@@ -72,8 +72,7 @@ diagnose, report), with guardrails only where money is spent and results are jud
    Modal function per turn on a git workspace in the volume `arp-workspaces`, Claude Agent SDK with the platform MCP
    tools, session resume across turns, and run-end events that start a turn. Tested: workspace init and refusal of
    a second init, workspace info, the missing-key path, agent approvals refused. Chosen over a Modal Sandbox because
-   function containers already have Modal credentials for the platform tools; an interactive terminal can use a
-   Sandbox later.
+   function containers already have Modal credentials for the platform tools.
 4. Done: the live project page (first `web/project.html`, now merged into the workspace `web/app.html`, `/app?name=`) over `web/api.py`: approvals with approve and
    reject, running runs with spend and stop, all runs with lineage and logs, workspace diff and commits, notes, and
    the agent transcript with a message box.
@@ -93,8 +92,18 @@ diagnose, report), with guardrails only where money is spent and results are jud
    Found while testing: deleting a key from the Modal Dict inside the agent container did not take effect (a
    finished turn kept looking live), so turns.py clears keys by writing an empty value, which always worked.
 
-Open: an authenticated platform API so the agent container needs no Modal credentials; an interactive terminal into
-the workspace; pruning `supermimic-vol`; the agent's cost while a turn is in flight — the Agent SDK reports cost
+7. Done: the workspace terminal (`ws_exec` in `mimicplat/agent_app.py`, the Workspace tab of the agent panel). The
+   person types a shell command and it runs in the project's checkout on the volume. One container per command,
+   not a session: the working directory carries over because the page sends back the one the shell ended in, but
+   exported variables and background jobs do not. Output is combined stdout and stderr, capped at 20k characters,
+   with the exit code when it is not zero; the terminal keeps command history and a `clear`. Chosen over a Modal
+   Sandbox holding a live shell: a request per command needs no session to keep alive, and the volume is the state.
+   Tested through the page: `cd` into a subdirectory and back, a failing command's code, history, clear.
+   Found while testing: `/ws` is a symlink into `/__modal/volumes/...`, so the path the shell reports has to be
+   compared against the resolved repository path, not the mount path, or every `cd` looks like an escape attempt.
+
+Open: an authenticated platform API so the agent container needs no Modal credentials;
+pruning `supermimic-vol`; the agent's cost while a turn is in flight — the Agent SDK reports cost
 only in the turn's result, so the page shows elapsed time, tool calls and the cap, and the cost when the turn ends.
 
 Found while testing: the volume `supermimic-vol` is at 90% of its inode limit (450k of 500k files); new files

@@ -8,6 +8,7 @@ POST /api/stop      {"run": ID}
 POST /api/approve   {"id": ID, "approve": true|false}    the person's decision; approved command runs launch at once
 POST /api/ask       {"project": P, "message": text}      starts one agent turn, or queues it behind the running one
 POST /api/turn-stop {"project": P}                       asks the running agent turn to stop
+POST /api/exec      {"project": P, "command": C, "cwd": D}  one shell command in the agent's workspace
 POST /api/eval-decide {"id": ID, "approve": true|false}  the person's decision on a proposed eval change
 POST /api/eval-run  {"project": P, "name": N, "target": RUN}
 """
@@ -111,3 +112,10 @@ def ask(name: str, message: str) -> dict:
 
 def turn_stop(name: str) -> dict:
   return turns.request_stop(name)
+
+
+def execute(name: str, command: str, cwd: str = "") -> dict:
+  """The person's terminal in the workspace. Each command is its own container, so the shell keeps no state."""
+  if not command.strip():
+    return {"out": "", "cwd": cwd, "exit": 0}
+  return modal.Function.from_name("mimicplat-agent", "ws_exec").remote(name, command, cwd)

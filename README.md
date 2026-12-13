@@ -79,7 +79,9 @@ workspace: a git checkout on the volume `arp-workspaces`, the usual coding tools
 `agent_turn` is one turn; the session resumes across turns, and when a run the agent started ends, the supervisor
 starts a turn with the result. Only one turn runs at a time per project (`mimicplat/turns.py`): anything that
 arrives while a turn is working waits in a queue the turn drains when it ends, and the page shows the running turn
-— how long, how many tool calls, what it is doing, its cap — with a Stop that lands within seconds.
+— how long, how many tool calls, what it is doing, its cap — with a Stop that lands within seconds. The page's
+Workspace tab is a shell in the same checkout (`ws_exec`): one container per command, so `cd` carries over but
+exported variables do not.
 It needs an Anthropic credential, which only the account owner adds: an API key, or
 for personal use a Claude subscription token (`claude setup-token`, stored as `CLAUDE_CODE_OAUTH_TOKEN` in the same
 secret). Third-party products built on the Agent SDK must use API keys, so the subscription token is for your own use:

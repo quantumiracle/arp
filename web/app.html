@@ -3,7 +3,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: one-screen app on live platform data. Left: projects, experiment lineage, workspace. Middle: the board
-   (what needs you, what is running, results by eval) or one run's detail. Right: the project's agent.
+   (what needs you, what is running, results by eval) or one run's detail. Right: the project's agent, with a
+   shell into the workspace it works in.
    Spend is approved only on the board; the agent can request but not approve. */
 :root {
   --paper: #eef1f4; --panel: #ffffff; --ink: #121a24; --muted: #566273; --rule: #d5dbe2; --soft: #e6eaef;
@@ -179,8 +180,14 @@ tbody tr:hover td { background: var(--soft); }
 .chips button { border: 1px solid var(--rule); background: var(--paper); border-radius: 14px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
 .compose-row { display: flex; gap: 8px; }
 .compose-row textarea { flex: 1; min-width: 0; resize: none; height: 40px; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; }
-.term { background: var(--term); color: var(--term-ink); font-family: var(--mono); font-size: 12px; line-height: 1.6; padding: 12px 14px; overflow: auto; white-space: pre; min-height: 0; }
+.term { background: var(--term); color: var(--term-ink); font-family: var(--mono); font-size: 12px; line-height: 1.6; min-height: 0; display: flex; flex-direction: column; }
+.termout { flex: 1; overflow: auto; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .term .c { color: var(--term-dim); } .term .g { color: var(--term-ok); } .term .y { color: var(--term-warn); }
+.termline { display: flex; gap: 8px; align-items: baseline; padding: 8px 14px; border-top: 1px solid #ffffff22; }
+.termline span { color: var(--term-ok); white-space: nowrap; }
+.termline input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--term-ink); font: inherit; outline: none; }
+.termline input::placeholder { color: var(--term-dim); }
+.termline input:disabled { opacity: .6; }
 .typing { color: var(--muted); font-size: 13px; }
 
 @media (max-width: 1100px) { .panes { grid-template-columns: 220px minmax(0, 1fr) 340px; } }
@@ -273,7 +280,14 @@ pre.notes { white-space: pre-wrap; font-family: var(--font); font-size: 14px; ma
         </div>
       </div>
       <div class="feed" id="feed" aria-live="polite"></div>
-      <div class="term" id="term" hidden></div>
+      <div class="term" id="term" hidden>
+        <div class="termout" id="termout"></div>
+        <form class="termline" id="termform">
+          <span id="termps1">repo $</span>
+          <label for="termin" style="position:absolute;left:-9999px">Shell command in the workspace</label>
+          <input id="termin" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="git log, ls, python …">
+        </form>
+      </div>
       <div class="composer" id="composer">
         <div class="chips" id="chips"></div>
         <form class="compose-row" id="form">
@@ -716,15 +730,54 @@ function renderAgent() {
   if (turn) feed.appendChild(turnBar(turn, data.turn_queued));
   else if (waitingSince) { const w = el('div', 'thinking'); w.append(el('i'), el('i'), el('i'), el('span', '', ' starting the turn')); feed.appendChild(w); }
   if (stick || waitingSince) feed.scrollTop = feed.scrollHeight;
-  renderTerm(ws);
+  openTerm(ws);
 }
-function renderTerm(ws) {
-  const t = $('term'); t.textContent = '';
-  const line = (cls, text) => { t.appendChild(el('span', cls, text + '\n')); };
-  line('c', '# Read-only view of the agent workspace on Modal (/ws/' + name + '/repo). An interactive terminal is not built yet.');
+// ---------- workspace terminal ----------
+// A shell in the agent's workspace, for the person. Each command runs in its own Modal container against the same
+// volume, so the directory carries over (the server hands it back) but exported variables and background jobs do
+// not. It opens on the git summary the project data already carries, so the first look costs no container.
+const term = { cwd: '', hist: [], hi: -1, busy: false, opened: false, warned: false };
+const ps1 = () => (term.cwd ? 'repo/' + term.cwd : 'repo') + ' $';
+function termLine(cls, text) {
+  const o = $('termout'); o.appendChild(el('div', cls, text)); o.scrollTop = o.scrollHeight;
+}
+function openTerm(ws) {
+  if (term.opened) return;
+  term.opened = true;
+  const head = document.createDocumentFragment();
+  const line = (cls, text) => head.appendChild(el('div', cls, text));
+  line('c', `# ${name} workspace on Modal (/ws/${name}/repo), one container per command: cd carries over, exported variables and background jobs do not.`);
   line('g', '$ git status --short'); line('', ws.status || '(clean)');
-  line('g', '$ git log --oneline'); line('', (ws.log || '').split('\n').filter(Boolean).map((l) => { const [h, , when, ...s] = l.split('\t'); return `${h}  ${s.join(' ')}  (${when})`; }).join('\n') || '(no commits)');
+  line('g', '$ git log --oneline -10');
+  line('', (ws.log || '').split('\n').filter(Boolean).slice(0, 10).map((l) => { const [h, , when, ...s] = l.split('\t'); return `${h}  ${s.join(' ')}  (${when})`; }).join('\n') || '(no commits)');
+  $('termout').insertBefore(head, $('termout').firstChild);  // the project data can arrive after the first command
+  $('termps1').textContent = ps1();
 }
+async function runCommand(cmd) {
+  cmd = cmd.trim();
+  if (!cmd || term.busy) return;
+  $('termin').value = '';
+  term.hist.push(cmd); term.hi = term.hist.length;
+  termLine('g', `${ps1()} ${cmd}`);
+  if (cmd === 'clear') { $('termout').textContent = ''; return; }
+  if (data?.turn && !term.warned) { term.warned = true; termLine('y', 'An agent turn is working in this workspace right now; you are both editing the same checkout.'); }
+  term.busy = true; $('termin').disabled = true; $('termps1').textContent = '…';
+  try {
+    const r = await api('/api/exec', { project: name, command: cmd, cwd: term.cwd });
+    if (r.out && r.out.trim()) termLine('', r.out.replace(/\n+$/, ''));
+    if (r.exit) termLine('y', `exit ${r.exit}`);
+    term.cwd = r.cwd || '';
+  } catch (e) { termLine('y', e.message); }
+  term.busy = false; $('termin').disabled = false; $('termps1').textContent = ps1(); $('termin').focus();
+  load();  // the command may have changed the checkout the Changes and Notes views show
+}
+$('termform').addEventListener('submit', (e) => { e.preventDefault(); runCommand($('termin').value); });
+$('termin').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault();
+  term.hi = Math.min(term.hist.length, Math.max(0, term.hi + (e.key === 'ArrowUp' ? -1 : 1)));
+  $('termin').value = term.hist[term.hi] || '';
+});
 async function send(text) {
   text = text.trim(); if (!text || !data?.workspace?.exists) return;
   const b = $('send'); b.disabled = true; b.textContent = 'Sending…'; $('askErr').textContent = '';
@@ -742,9 +795,10 @@ function prefill(text) { showPane('right'); setAgentView(false); $('ask').value 
 $('form').addEventListener('submit', (e) => { e.preventDefault(); send($('ask').value); });
 $('ask').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } });
 for (const c of ['Propose the next experiment', 'Summarize the latest run', 'What should we evaluate?']) { const b = el('button', '', c); b.type = 'button'; b.addEventListener('click', () => prefill(c)); $('chips').appendChild(b); }
-function setAgentView(term) {
-  $('vChat').setAttribute('aria-pressed', String(!term)); $('vTerm').setAttribute('aria-pressed', String(term));
-  $('feed').hidden = term; $('composer').hidden = term; $('term').hidden = !term;
+function setAgentView(on) {  // on: the workspace terminal instead of the chat
+  $('vChat').setAttribute('aria-pressed', String(!on)); $('vTerm').setAttribute('aria-pressed', String(on));
+  $('feed').hidden = on; $('composer').hidden = on; $('term').hidden = !on;
+  if (on) $('termin').focus();
 }
 $('vChat').addEventListener('click', () => setAgentView(false));
 $('vTerm').addEventListener('click', () => setAgentView(true));

@@ -207,6 +207,42 @@ def init_workspace(project: str, bundle: bytes, diff: str = "") -> dict:
   return {"project": project, "created": True, "head": head}
 
 
+@app.function(volumes={WS: ws_vol}, timeout=180)
+def ws_exec(project: str, command: str, cwd: str = "", seconds: int = 120) -> dict:
+  """Run one shell command in the workspace, for the person's terminal on the project page.
+
+  One container per command, not a session: there is no shell holding state between commands, so `export` and
+  background jobs do not survive. The working directory does, because the page sends it back with the next
+  command. The person owns this workspace and may break it as they like; the platform's own guardrail is that
+  spending still goes through the approval store, which refuses the agent and nobody else.
+  """
+  import os
+  import subprocess
+  ws_vol.reload()
+  if not os.path.isdir(f"{WS}/{project}/repo"):
+    return {"error": f"no workspace for {project}"}
+  repo = os.path.realpath(f"{WS}/{project}/repo")  # /ws is a symlink into /__modal/volumes, and $PWD reports that
+  here = os.path.realpath(os.path.join(repo, cwd or "."))
+  if not (here == repo or here.startswith(repo + "/")) or not os.path.isdir(here):
+    here = repo
+  mark = "__ARP_CWD__"  # the shell reports where it ended up, so `cd` carries to the next command
+  env = {**os.environ, "ARP_PROJECT": project, "TERM": "dumb", "GIT_PAGER": "cat", "PAGER": "cat"}
+  script = f"{command}\nrc=$?\nprintf '\\n{mark}%s %s' \"$PWD\" \"$rc\"\n"
+  try:
+    p = subprocess.run(["bash", "-lc", script], cwd=here, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       text=True, timeout=seconds, env=env)
+    out, code = p.stdout, p.returncode
+  except subprocess.TimeoutExpired as e:
+    out, code = (e.output or "") + f"\n[stopped after {seconds}s]", 124
+  ws_vol.commit()
+  body, found, tail = out.rpartition(mark)
+  ended, _, rc = tail.partition(" ")
+  inside = found and os.path.isdir(ended) and (ended == repo or ended.startswith(repo + "/"))
+  rel = os.path.relpath(ended if inside else here, repo)
+  return {"project": project, "out": (body if found else out)[-20000:], "cwd": "" if rel == "." else rel,
+          "exit": int(rc) if rc.strip().isdigit() else code}
+
+
 @app.function(volumes={WS: ws_vol}, timeout=120)
 def workspace_info(project: str, transcript_lines: int = 200) -> dict:
   """Recent transcript, git log and uncommitted diff of a workspace, for the UI."""

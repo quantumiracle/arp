@@ -90,6 +90,7 @@ def _api(h, name: str, body: dict | None):
     if body is not None and name == "api/approve": return _json(h, 200, api.approve(body["id"], bool(body["approve"])))
     if body is not None and name == "api/ask": return _json(h, 200, api.ask(body["project"], body["message"]))
     if body is not None and name == "api/turn-stop": return _json(h, 200, api.turn_stop(body["project"]))
+    if body is not None and name == "api/exec": return _json(h, 200, api.execute(body["project"], body["command"], body.get("cwd", "")))
     if body is not None and name == "api/eval-decide": return _json(h, 200, api.eval_decide(body["id"], bool(body["approve"])))
     if body is not None and name == "api/eval-run": return _json(h, 200, api.eval_run(body["project"], body["name"], body["target"]))
   except Exception as e:
