@@ -243,21 +243,26 @@ def ws_exec(project: str, command: str, cwd: str = "", seconds: int = 120) -> di
           "exit": int(rc) if rc.strip().isdigit() else code}
 
 
-@app.function(volumes={WS: ws_vol}, timeout=120)
+@app.function(volumes={WS: ws_vol}, secrets=_secrets(), timeout=120)
 def workspace_info(project: str, transcript_lines: int = 200) -> dict:
-  """Recent transcript, git log and uncommitted diff of a workspace, for the UI."""
+  """Recent transcript, git log and uncommitted diff of a workspace, for the UI.
+
+  It also says whether this deployment has an Anthropic credential at all. The page asks for this every poll, so
+  answering here costs nothing extra, and without it a project that can never start a turn just looks quiet.
+  """
   import json
   import os
   import subprocess
+  cred = bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"))
   ws_vol.reload()
   root, repo = f"{WS}/{project}", f"{WS}/{project}/repo"
   if not os.path.isdir(repo):
-    return {"exists": False}
+    return {"exists": False, "credential": cred}
   g = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True).stdout
   rows = []
   p = f"{root}/agent/transcript.jsonl"
   if os.path.exists(p):
     rows = [json.loads(line) for line in open(p).read().splitlines()[-transcript_lines:] if line.strip()]
   notes = open(f"{repo}/NOTES.md").read()[:20000] if os.path.exists(f"{repo}/NOTES.md") else ""
-  return {"exists": True, "transcript": rows, "log": g("log", "-20", "--pretty=%h\t%an\t%ar\t%s"), "diff": g("diff", "HEAD")[:100000],
-          "status": g("status", "--short"), "notes": notes}
+  return {"exists": True, "credential": cred, "transcript": rows, "log": g("log", "-20", "--pretty=%h\t%an\t%ar\t%s"),
+          "diff": g("diff", "HEAD")[:100000], "status": g("status", "--short"), "notes": notes}

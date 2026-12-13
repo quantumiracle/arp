@@ -43,6 +43,50 @@ def projects() -> list[dict]:
   return sorted(out.values(), key=lambda p: -p["last"])
 
 
+CLI = "python -m arp.plat.cli"
+
+
+def _setup(name: str, runs: list, ws: dict, pol: dict, spent: dict, evs: dict) -> list[dict]:
+  """Why this project can or cannot do anything, as checks the page shows.
+
+  A project that is missing a piece used to look the same as an idle one: an empty board and a quiet agent. Each
+  check says what is wrong in one line and the exact command that fixes it, so the page answers the question
+  rather than leaving it to be guessed at.
+  """
+  gone = ws.get("error")
+  left_today = round(pol["daily_usd"] - spent["today"], 2)
+  checks = [
+    dict(key="platform", state="todo" if gone else "ok", title="Platform reachable",
+         says=f"The agent app did not answer: {gone}" if gone else "The Modal apps answer.",
+         fix="modal deploy arp/plat/modal_plat.py && ARP_WITH_KEY=1 modal deploy arp/plat/agent_app.py" if gone else ""),
+    dict(key="workspace", state="ok" if ws.get("exists") else "todo", title="Agent workspace",
+         says="The agent has a checkout of the repository to work in."
+              if ws.get("exists") else "There is no workspace, so the agent has nowhere to work and no turn can start.",
+         fix="" if ws.get("exists") else f"{CLI} workspace init --project {name} --repo ."),
+    dict(key="credential", state="ok" if ws.get("credential") else "todo", title="Anthropic credential",
+         says="The agent deployment has a credential." if ws.get("credential") else
+              "The agent deployment has no Anthropic credential, so every turn fails before it starts.",
+         fix="" if ws.get("credential") else
+             "modal secret create arp-anthropic ANTHROPIC_API_KEY=...   # or CLAUDE_CODE_OAUTH_TOKEN=...\n"
+             "ARP_WITH_KEY=1 modal deploy arp/plat/agent_app.py"),
+    dict(key="budget", state="ok" if left_today > 0 and pol["auto_usd"] > 0 else "todo" if left_today <= 0 else "warn",
+         title="Budget", says=f"Runs up to ${pol['auto_usd']:.2f} start by themselves; ${left_today:.2f} of today's "
+         f"${pol['daily_usd']:.2f} is left." if pol["auto_usd"] > 0 and left_today > 0 else
+         f"Today's budget is used up (${spent['today']:.2f} of ${pol['daily_usd']:.2f} committed); nothing can be approved."
+         if left_today <= 0 else
+         "Auto-approve is $0.00, so every run — including the agent's own smoke tests — waits for your click.",
+         fix="" if left_today > 0 and pol["auto_usd"] > 0 else f"{CLI} policy {name} --auto 0.50 --daily 20"),
+    dict(key="evals", state="ok" if evs else "warn", title="Eval",
+         says=f"{len(evs)} registered: {', '.join(sorted(evs))}." if evs else
+              "No eval is registered, so a result has nothing to be judged by except its own training curve.",
+         fix="" if evs else f'{CLI} evals add --project {name} --name NAME --metric METRIC --cmd "python eval.py" --cap 0.1'),
+    dict(key="runs", state="ok" if runs else "todo", title="Runs",
+         says=f"{len(runs)} in the registry." if runs else "Nothing has ever run in this project.",
+         fix="" if runs else f'{CLI} run --project {name} --repo . --cap 0.05 -- python your_script.py'),
+  ]
+  return checks
+
+
 def project(name: str) -> dict:
   regs = sorted((r for r in _registry() if r["project"] == name), key=lambda r: -r.get("created", 0))[:40]
   sts = _read_many([f"{P}/status/{r['run_id']}.json" for r in regs])
@@ -66,8 +110,10 @@ def project(name: str) -> dict:
   ev_pend = [dict(id=c["id"], name=c["name"], by=c["by"], reason=c["reason"], replaces=c.get("replaces"), created=c["created"],
                  command=c["definition"]["command"], metric=c["definition"]["metric"], higher_is_better=c["definition"]["higher_is_better"])
              for c in evals.pending(name)]
-  return dict(name=name, runs=runs, pending=pend, policy=approvals.policy(name), committed=approvals.committed(name),
-              workspace=ws, evals=evals.registry(name), eval_pending=ev_pend, eval_results=evals.results(name),
+  pol, spent, reg = approvals.policy(name), approvals.committed(name), evals.registry(name)
+  return dict(name=name, runs=runs, pending=pend, policy=pol, committed=spent,
+              workspace=ws, evals=reg, eval_pending=ev_pend, eval_results=evals.results(name),
+              setup=_setup(name, runs, ws, pol, spent, reg),
               turn=turns.live(name), turn_queued=turns.queued(name), fetched_at=time.time())
 
 

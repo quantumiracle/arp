@@ -175,6 +175,12 @@ tbody tr:hover td { background: var(--soft); }
 .act { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; display: flex; gap: 10px; align-items: center; font-size: 13px; background: var(--paper); }
 .act button { margin-left: auto; }
 .act.turn { border-color: var(--wait); background: var(--wait-wash); }
+/* setup checks */
+.checks { display: flex; flex-direction: column; gap: 10px; }
+.check { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
+.check .says { color: var(--muted); flex: 1; min-width: 220px; }
+.fix { flex-basis: 100%; margin: 4px 0 0; padding: 9px 11px; background: var(--term); color: var(--term-ink); border-radius: 6px;
+  font-family: var(--mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .composer { border-top: 1px solid var(--rule); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chips button { border: 1px solid var(--rule); background: var(--paper); border-radius: 14px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
@@ -370,13 +376,26 @@ function toast(text) {
 // ---------- loading ----------
 async function loadProjects() {
   const ps = await api('/api/projects');
-  if (!ps.length) { location.replace('/demo'); return false; }  // nothing live yet: show the example project
+  if (!ps.length) { noProjects(); return false; }  // nothing live yet: say so, rather than silently showing the example
   if (!name || !ps.some((p) => p.name === name)) { name = ps[0].name; history.replaceState(null, '', '/app?name=' + encodeURIComponent(name)); }
   const box = $('plist'); box.querySelectorAll('a').forEach((a) => a.remove());
   for (const p of ps) { const a = el('a', 'plink'); a.href = '/app?name=' + encodeURIComponent(p.name); if (p.name === name) a.setAttribute('aria-current', 'page');
     a.append(el('span', '', p.name), el('span', 'muted', String(p.runs))); box.appendChild(a); }
   const demo = el('a', 'plink'); demo.href = '/demo'; demo.append(el('span', 'muted', 'Example project'), el('span', 'muted', 'demo')); box.appendChild(demo);
   return true;
+}
+function noProjects() {
+  setLive(true, 'Live, no project');
+  const mid = $('mid'); mid.textContent = '';
+  const b = block('No live project yet');
+  b.appendChild(el('p', 'note', 'The platform is up and answering — there is simply nothing set up to work on. A project is a name with a workspace for the agent, a budget and an eval. Run these in the ARP folder and it appears here, with its board and its agent.'));
+  const pre = el('pre', 'fix');
+  pre.textContent = '.venv/bin/python -m arp.plat.cli workspace init --project my-project --repo .\n.venv/bin/python -m arp.plat.cli policy my-project --auto 0.50 --daily 20';
+  b.appendChild(pre);
+  const row = el('div', 'actions');
+  const a = el('a', 'btn ghost', 'Open the example project'); a.href = '/demo';
+  row.appendChild(a); b.appendChild(row);
+  mid.appendChild(b);
 }
 async function load() {
   if (!name) return;
@@ -517,8 +536,27 @@ function scoreControl() {
   b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Starting…'; try { const o = await api('/api/eval-run', { project: name, name: evs.value, target: sel.value }); toast(o.launched ? 'Eval run started' : 'Eval run waits for approval'); setTimeout(load, 3000); } catch (e) { b.textContent = e.message; } });
   f.append(el('span', 'note', 'Score'), sel, el('span', 'note', 'with'), evs, b); return f;
 }
+// What a project needs before it can do anything. A project missing a piece used to look exactly like an idle
+// one — empty board, quiet agent — so the page now says which piece and the command that supplies it.
+const SETUP_DOT = { ok: '', warn: 'wait', todo: 'stop' };
+function setupBlock() {
+  const open = (data.setup || []).filter((c) => c.state !== 'ok');
+  if (!open.length) return null;
+  const blocked = open.some((c) => c.state === 'todo');
+  const b = block(blocked ? 'This project cannot run yet' : 'Worth setting up', [el('span', 'count', String(open.length))]);
+  const g = el('div', 'checks');
+  for (const c of open) {
+    const row = el('div', 'check');
+    row.append(el('span', 'dot ' + SETUP_DOT[c.state]), el('strong', '', c.title), el('span', 'says', c.says));
+    if (c.fix) { const p = el('pre', 'fix'); p.textContent = c.fix; row.appendChild(p); }
+    g.appendChild(row);
+  }
+  b.append(g, el('p', 'note', 'These run on your machine, in the ARP folder, with its virtualenv: .venv/bin/python -m arp.plat.cli …'));
+  return b;
+}
 function renderBoard() {
   const mid = $('mid'); mid.textContent = '';
+  const setup = setupBlock(); if (setup) mid.appendChild(setup);
   const asks = data.pending.length + data.eval_pending.length;
   const b1 = block('Needs you', asks ? [el('span', 'count', String(asks))] : []);
   if (asks) { const g = el('div', 'cards'); data.pending.forEach((a) => g.appendChild(approvalCard(a))); data.eval_pending.forEach((c) => g.appendChild(evalChangeCard(c))); b1.appendChild(g); }
