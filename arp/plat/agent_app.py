@@ -207,6 +207,31 @@ def init_workspace(project: str, bundle: bytes, diff: str = "") -> dict:
   return {"project": project, "created": True, "head": head}
 
 
+plat_vol = modal.Volume.from_name("supermimic-vol", create_if_missing=True)  # where frozen snapshots live
+
+
+@app.function(volumes={WS: ws_vol, "/vol": plat_vol}, timeout=600)
+def snapshot_workspace(project: str, run_id: str) -> dict:
+  """Freeze the workspace checkout onto the platform volume, so a run can be proposed against code that only
+  exists here. The CLI and the web server freeze a directory on the person's own machine; a project cloned from a
+  git URL has no such directory, which left those projects unable to run anything except through the agent."""
+  import os
+  from arp.plat import snapshot
+  ws_vol.reload()
+  repo = f"{WS}/{project}/repo"
+  if not os.path.isdir(repo):
+    return {"error": f"no workspace for {project}"}
+  data, info = snapshot.take(repo)
+  diff = info.pop("diff", "")
+  path = f"projects/{project}/snapshots/{run_id}.tar.gz"
+  os.makedirs(f"/vol/projects/{project}/snapshots", exist_ok=True)
+  open(f"/vol/{path}", "wb").write(data)
+  if diff:
+    open(f"/vol/projects/{project}/snapshots/{run_id}.diff", "w").write(diff)
+  plat_vol.commit()
+  return {"snapshot_path": path, "snapshot": info}
+
+
 @app.function(volumes={WS: ws_vol}, timeout=1800)
 def init_workspace_url(project: str, url: str, ref: str = "") -> dict:
   """Clone a public git URL into /ws/<project>/repo, for starting a project from someone else's repository.

@@ -9,6 +9,7 @@ POST /api/approve   {"id": ID, "approve": true|false}    the person's decision; 
 POST /api/ask       {"project": P, "message": text}      starts one agent turn, or queues it behind the running one
 POST /api/turn-stop {"project": P}                       asks the running agent turn to stop
 POST /api/new-project {"name": P, "repo_url": U, "ref": R, "auto_usd": A, "daily_usd": D}   budget + cloned workspace
+POST /api/new-run   {"project": P, "command": C, "cap_usd": N, "reason": R, "keep_if": K, "image": I, "gpu": G, "rules": [...]}
 POST /api/exec      {"project": P, "command": C, "cwd": D}  one shell command in the agent's workspace
 POST /api/eval-decide {"id": ID, "approve": true|false}  the person's decision on a proposed eval change
 POST /api/eval-run  {"project": P, "name": N, "target": RUN}
@@ -20,7 +21,7 @@ import time
 
 import modal
 
-from arp.plat import approvals, commands, evals, turns
+from arp.plat import approvals, commands, evals, prices, turns
 from arp.plat.cli import P, _list, _read_many
 
 _cache: dict = {}
@@ -117,6 +118,7 @@ def project(name: str) -> dict:
   return dict(name=name, runs=runs, pending=pend, policy=pol, committed=spent,
               workspace=ws, evals=reg, eval_pending=ev_pend, eval_results=evals.results(name),
               setup=_setup(name, runs, ws, pol, spent, reg),
+              options=dict(images=list(commands.IMAGES), gpus=sorted(prices.GPUS)),
               turn=turns.live(name), turn_queued=turns.queued(name), fetched_at=time.time())
 
 
@@ -176,6 +178,30 @@ def new_project(name: str, repo_url: str, ref: str = "", auto_usd: float = 0.0, 
     raise ValueError(out["error"])
   _cache.clear()
   return dict(out, project=name, policy=approvals.policy(name))
+
+
+def new_run(name: str, command: str, cap_usd: float, reason: str, keep_if: str, image: str = "base", gpu: str = "",
+            gpus: int = 1, rules: list | None = None) -> dict:
+  """Propose a run from the page, against the project's workspace on the platform.
+
+  The code is frozen first, in the agent container where the checkout lives, and the request then carries that
+  frozen path — the same route an eval takes. So a project cloned from a git URL can be run without a copy on
+  the person's machine and without paying for an agent turn to ask on their behalf. The policy still decides
+  whether it starts now or waits on the board; nothing here approves anything.
+  """
+  command = (command or "").strip()
+  if not command:
+    raise ValueError("a run needs a command")
+  if not (reason or "").strip() or not (keep_if or "").strip():
+    raise ValueError("a run needs a reason and a keep rule: what result would make it worth keeping")
+  run_id = f"{name}-{time.strftime('%m%d-%H%M%S')}"
+  frozen = modal.Function.from_name("mimicplat-agent", "snapshot_workspace").remote(name, run_id)
+  if frozen.get("error"):
+    raise ValueError(frozen["error"])
+  _cache.clear()
+  return commands.request(name, None, command, float(cap_usd), reason.strip(), keep_if.strip(), image=image,
+                          gpu=gpu, gpus=int(gpus), rules=rules or [], snapshot_path=frozen["snapshot_path"],
+                          snapshot_info=frozen["snapshot"])
 
 
 def turn_stop(name: str) -> dict:

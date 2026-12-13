@@ -95,6 +95,10 @@ def _api(h, name: str, body: dict | None):
     if body is not None and name == "api/ask": return _json(h, 200, api.ask(body["project"], body["message"]))
     if body is not None and name == "api/turn-stop": return _json(h, 200, api.turn_stop(body["project"]))
     if body is not None and name == "api/exec": return _json(h, 200, api.execute(body["project"], body["command"], body.get("cwd", "")))
+    if body is not None and name == "api/new-run":
+      return _json(h, 200, api.new_run(body["project"], body["command"], body["cap_usd"], body.get("reason", ""),
+                                       body.get("keep_if", ""), body.get("image", "base"), body.get("gpu", ""),
+                                       body.get("gpus", 1), body.get("rules") or []))
     if body is not None and name == "api/new-project":
       return _json(h, 200, api.new_project(body["name"], body["repo_url"], body.get("ref", ""),
                                            body.get("auto_usd", 0.0), body.get("daily_usd", 20.0)))

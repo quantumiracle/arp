@@ -178,6 +178,7 @@ tbody tr:hover td { background: var(--soft); }
 /* new project */
 .newproj { display: flex; flex-direction: column; gap: 14px; max-width: 560px; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; }
+.field select { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); }
 .field input { font: inherit; font-size: 14px; font-weight: 400; padding: 9px 11px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); }
 .field .note { font-weight: 400; }
 /* setup checks */
@@ -600,6 +601,63 @@ function setupBlock() {
   b.append(g, el('p', 'note', 'These run on your machine, in the ARP folder, with its virtualenv: .venv/bin/python -m arp.plat.cli …'));
   return b;
 }
+// Proposing a run from the page. The code frozen is the project's workspace on the platform, so this works for a
+// project cloned from a git URL, with no copy on this machine. It proposes; the policy decides whether it starts
+// now or waits on the board, exactly as it does for the agent.
+let runFormOpen = false;
+function newRunBlock() {
+  const b = block('New run', [(() => {
+    const t = el('button', 'btn ghost', runFormOpen ? 'Close' : 'Propose a run'); t.type = 'button';
+    t.addEventListener('click', () => { runFormOpen = !runFormOpen; renderBoard(); });
+    return t;
+  })()]);
+  if (!runFormOpen) {
+    b.appendChild(el('div', 'empty', `A run freezes the workspace as it is now, runs your command under a hard cap, and stops on the cap, a stall, a non-finite metric or a rule you give it. Caps at or below ${usd(data.policy.auto_usd)} start at once; anything larger waits for you above.`));
+    return b;
+  }
+  const f = el('form', 'newproj');
+  const field = (label, id, placeholder, value, hint) => {
+    const w = el('label', 'field'); w.append(el('span', '', label));
+    const i = el('input'); i.id = id; i.placeholder = placeholder; i.value = value || ''; i.autocomplete = 'off';
+    w.appendChild(i); if (hint) w.appendChild(el('span', 'note', hint)); return w;
+  };
+  const pick = (label, id, opts, hint) => {
+    const w = el('label', 'field'); w.append(el('span', '', label));
+    const s = el('select'); s.id = id; opts.forEach(([v, t]) => { const o = el('option', '', t); o.value = v; s.appendChild(o); });
+    w.appendChild(s); if (hint) w.appendChild(el('span', 'note', hint)); return w;
+  };
+  const o = data.options || { images: ['base'], gpus: [] };
+  f.append(
+    field('Command', 'nrCmd', 'python eval/run.py --bench libero', '', 'Run in the workspace checkout, with arp.log available for metrics.'),
+    pick('Image', 'nrImage', o.images.map((i) => [i, i]), 'base is Python and numpy; torch adds CUDA and torch; the run installs the rest.'),
+    pick('Hardware', 'nrGpu', [['', 'CPU']].concat(o.gpus.map((g) => [g, g])), 'The cap is what stops it, whatever the hardware costs.'),
+    field('Cap', 'nrCap', '0.05', '0.05', 'Hard limit in dollars. The run is killed when it reaches this.'),
+    field('Why', 'nrReason', 'what this run is for', '', ''),
+    field('Keep it if', 'nrKeep', 'the result that would make it worth keeping', '', 'Written before the result exists, so it cannot be fitted to it.'),
+    field('Stop rule', 'nrRule', 'loss > 2.0 (optional)', '', 'One metric, an operator and a number: the run is killed when it is true.'));
+  const act = el('div', 'actions');
+  const go = el('button', 'btn primary', 'Propose'); go.type = 'submit';
+  const err = el('p', 'err');
+  act.appendChild(go); f.append(act, err);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    go.disabled = true; go.textContent = 'Freezing the code…'; err.textContent = '';
+    const raw = $('nrRule').value.trim();
+    const m = raw && raw.match(/^\s*([A-Za-z_][\w.]*)\s*(>=|<=|>|<)\s*(-?[\d.eE+]+)\s*$/);
+    if (raw && !m) { err.textContent = 'A stop rule looks like "loss > 2.0".'; go.disabled = false; go.textContent = 'Propose'; return; }
+    try {
+      const r = await api('/api/new-run', {
+        project: name, command: $('nrCmd').value, cap_usd: Number($('nrCap').value || 0),
+        reason: $('nrReason').value, keep_if: $('nrKeep').value, image: $('nrImage').value, gpu: $('nrGpu').value,
+        rules: m ? [{ metric: m[1], op: m[2], value: Number(m[3]) }] : [] });
+      runFormOpen = false;
+      toast(r.state === 'approved' ? `Started ${r.run_id}` : `On your board: ${r.approval_id}`);
+      load();
+    } catch (e2) { err.textContent = e2.message; go.disabled = false; go.textContent = 'Propose'; }
+  });
+  b.appendChild(f);
+  return b;
+}
 function renderBoard() {
   const mid = $('mid'); mid.textContent = '';
   const setup = setupBlock(); if (setup) mid.appendChild(setup);
@@ -614,6 +672,7 @@ function renderBoard() {
   if (running.length) { const g = el('div', 'cards'); running.forEach((r) => g.appendChild(runningCard(r))); b2.appendChild(g); }
   else b2.appendChild(el('div', 'empty', 'Nothing running. Approved runs start here and stop at their cap.'));
   mid.appendChild(b2);
+  mid.appendChild(newRunBlock());
 
   const names = evalNames();
   const b3 = block('Results', [el('span', 'note', names.length ? 'Fixed tests: ' + names.map((n) => `${n} v${data.evals[n].version} (${data.evals[n].higher_is_better ? 'higher' : 'lower'} is better)`).join(', ') : 'No evals registered')]);
@@ -912,7 +971,7 @@ document.addEventListener('keydown', (e) => {
 function render() {
   if (!data) return;
   renderTop(); renderTree(); renderAgent();
-  const busy = $('mid').querySelector('.confirm, select:focus, button:disabled');
+  const busy = $('mid').querySelector('.confirm, .newproj, select:focus, button:disabled');  // a form being filled is never redrawn
   if (busy && render.lastView === view + runId) return;
   const y = $('mid').scrollTop;
   ({ board: renderBoard, run: renderRun, changes: renderChanges, notes: renderNotes, new: () => {} })[view]();  // the
