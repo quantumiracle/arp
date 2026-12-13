@@ -76,6 +76,28 @@ def launch(approval_id: str) -> dict:
   return dict(launched=True, run_id=pl["run_id"], call_id=call.object_id)
 
 
+def metrics(run_id: str, max_points: int = 400) -> dict:
+  """The rows a run reported with arp.log, as {metric: [[step, value], ...]}, thinned evenly to max_points per metric."""
+  import json
+  try:
+    raw = b"".join(_vol().read_file(f"runs/{run_id}/metrics.jsonl"))
+  except Exception:
+    return {}
+  series: dict = {}
+  for line in raw.decode(errors="replace").splitlines():
+    try:
+      row = json.loads(line)
+    except ValueError:
+      continue
+    for k, v in row.items():
+      if k != "step" and isinstance(v, (int, float)) and not isinstance(v, bool):
+        series.setdefault(k, []).append([row.get("step"), v])
+  for k, pts in series.items():
+    if len(pts) > max_points:
+      series[k] = [pts[round(i * (len(pts) - 1) / (max_points - 1))] for i in range(max_points)]
+  return series
+
+
 def logs(run_id: str, lines: int = 80) -> str:
   try:
     raw = b"".join(_vol().read_file(f"runs/{run_id}/stdout.log"))

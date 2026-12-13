@@ -137,8 +137,8 @@ select { font: inherit; height: 40px; border-radius: 6px; border: 1px solid var(
     <a class="brand" href="/home" id="homeLink">mimicplat</a>
     <nav class="nav" aria-label="Main">
       <a href="/home" aria-current="page">Home</a>
-      <a class="opt" href="/app" data-app>Humanoid motion tracker</a>
-      <a href="/app" data-app>Approvals <span class="badge" id="badge">2</span></a>
+      <a class="opt" href="/demo" data-app>Humanoid motion tracker</a>
+      <a href="/demo" data-app>Approvals <span class="badge" id="badge">2</span></a>
     </nav>
     <div class="grow"></div>
     <span class="spend"><strong id="spent">$383</strong> of $600 this month</span>
@@ -171,7 +171,7 @@ select { font: inherit; height: 40px; border-radius: 6px; border: 1px solid var(
     <section class="sec">
       <header><h2>Projects</h2></header>
       <div class="projects">
-        <a class="proj" href="/app" data-app>
+        <a class="proj" href="/demo" data-app>
           <div><h3>Humanoid motion tracker</h3><p class="sub">Unitree G1 whole-body tracking, 9 experiments</p></div>
           <div class="stats">
             <div><strong>96.2%</strong><span>best AMASS</span></div>
@@ -186,10 +186,10 @@ select { font: inherit; height: 40px; border-radius: 6px; border: 1px solid var(
     </section>
 
     <section class="sec">
-      <header><h2>Waiting for you</h2><a href="/app" data-app>Open the board</a></header>
+      <header><h2>Waiting for you</h2><a href="/demo" data-app>Open the board</a></header>
       <ul class="waiting">
-        <li><span class="t">A harder held-out set from Movens</span><span class="m">Humanoid motion tracker, proposed by the agent</span><span class="q">$3 to $5</span><a class="btn" href="/app" data-app>Review</a></li>
-        <li><span class="t">Deeper decoder, 6 to 7 layers</span><span class="m">Humanoid motion tracker, $1 calibration first</span><span class="q">$45 to $95</span><a class="btn" href="/app" data-app>Review</a></li>
+        <li><span class="t">A harder held-out set from Movens</span><span class="m">Humanoid motion tracker, proposed by the agent</span><span class="q">$3 to $5</span><a class="btn" href="/demo" data-app>Review</a></li>
+        <li><span class="t">Deeper decoder, 6 to 7 layers</span><span class="m">Humanoid motion tracker, $1 calibration first</span><span class="q">$45 to $95</span><a class="btn" href="/demo" data-app>Review</a></li>
       </ul>
     </section>
   </main>
@@ -301,7 +301,7 @@ renderTabs(); load(false);
 // Live projects from the platform (local server with the ARP virtualenv); the demo project above stays as an example.
 if (LOCAL) fetch('/api/projects').then((r) => (r.ok ? r.json() : [])).then((ps) => {
   for (const p of ps.slice(0, 3)) {
-    const a = el('a', 'proj'); a.href = '/p?name=' + encodeURIComponent(p.name);
+    const a = el('a', 'proj'); a.href = '/app?name=' + encodeURIComponent(p.name);
     const top = el('div'); top.append(el('h3', '', p.name), el('p', 'sub', `Live project, ${p.runs} command run${p.runs === 1 ? '' : 's'}`));
     a.appendChild(top); $id('liveProjects').appendChild(a);
   }

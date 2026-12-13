@@ -1,0 +1,725 @@
+<title>mimicplat Workspace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one-screen app on live platform data. Left: projects, experiment lineage, workspace. Middle: the board
+   (what needs you, what is running, results by eval) or one run's detail. Right: the project's agent.
+   Spend is approved only on the board; the agent can request but not approve. */
+:root {
+  --paper: #eef1f4; --panel: #ffffff; --ink: #121a24; --muted: #566273; --rule: #d5dbe2; --soft: #e6eaef;
+  --accent: #2447c9; --accent-ink: #ffffff; --accent-wash: #e3e9fb; --pass: #17804f; --pass-wash: #e2f3ea;
+  --stop: #b42318; --stop-wash: #fbe7e4; --wait: #9a5b00; --wait-wash: #fbefd9; --term: #0f1620; --term-ink: #cfd8e3; --term-dim: #7d8b9c; --term-ok: #7fd1a4; --term-warn: #f0c46c; --add: #e6f4ea; --del: #fdecea;
+  --font: "Schibsted Grotesk", "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633;
+  --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --pass-wash: #163126;
+  --stop: #f2877b; --stop-wash: #3a1d1b; --wait: #f0b45c; --wait-wash: #3a2c14; --term: #0a0f15; --term-ink: #cfd8e3; --term-dim: #7d8b9c; --term-ok: #7fd1a4; --term-warn: #f0c46c; --add: #14301f; --del: #3a1d1b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0e131b; --panel: #161e29; --ink: #e6ebf1; --muted: #9aa6b5; --rule: #2a3442; --soft: #1d2633;
+  --accent: #8ba4ff; --accent-ink: #0e131b; --accent-wash: #1f2b4d; --pass: #5cc994; --pass-wash: #163126;
+  --stop: #f2877b; --stop-wash: #3a1d1b; --wait: #f0b45c; --wait-wash: #3a2c14; --term: #0a0f15; --term-ink: #cfd8e3; --term-dim: #7d8b9c; --term-ok: #7fd1a4; --term-warn: #f0c46c; --add: #14301f; --del: #3a1d1b; color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+button { font: inherit; color: inherit; }
+:where(button, input, textarea, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); font-size: 12px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding-left: max(0px, env(safe-area-inset-left, 0px)); padding-right: max(0px, env(safe-area-inset-right, 0px)); }
+
+/* top bar */
+.top { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--rule); background: var(--panel); flex-wrap: wrap; }
+.brand { font-weight: 800; letter-spacing: -0.02em; font-size: 16px; color: var(--ink); text-decoration: none; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.proj { display: flex; flex-direction: column; line-height: 1.2; }
+.proj strong { font-size: 14px; }
+.proj span { font-size: 12px; color: var(--muted); }
+.grow { flex: 1; }
+.spend { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
+.spend .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.spend .row strong { color: var(--ink); font-weight: 700; }
+.bar { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.ws { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pass); flex: none; }
+.dot.wait { background: var(--wait); } .dot.stop { background: var(--stop); } .dot.idle { background: var(--muted); }
+.note { font-size: 12px; color: var(--muted); }
+
+/* mobile pane switcher */
+.tabs { display: none; border-bottom: 1px solid var(--rule); background: var(--panel); }
+.tabs button { flex: 1; height: 42px; border: 0; background: transparent; color: var(--muted); font-weight: 500; cursor: pointer; }
+.tabs button[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+
+.panes { display: grid; grid-template-columns: 260px minmax(0, 1fr) 380px; min-height: 0; }
+.pane { min-height: 0; overflow: auto; }
+.left { border-right: 1px solid var(--rule); background: var(--panel); padding: 14px 12px; display: flex; flex-direction: column; gap: 14px; }
+.mid { padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 22px; }
+.right { border-left: 1px solid var(--rule); background: var(--panel); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+
+/* lineage */
+.sect { font-size: 12px; font-weight: 700; color: var(--muted); padding: 0 6px; }
+.tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.node { width: 100%; text-align: left; border: 0; background: transparent; border-radius: 6px; padding: 7px 8px; cursor: pointer; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+.node:hover { background: var(--soft); }
+.node[aria-current="true"] { background: var(--accent-wash); }
+.node .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.node .s { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
+.node .score { font-size: 12px; color: var(--muted); }
+.node .score.best { color: var(--pass); font-weight: 700; }
+.tree .d1 { padding-left: 14px; } .tree .d2 { padding-left: 28px; }
+.d1 .node, .d2 .node { position: relative; }
+.d1 .node::before, .d2 .node::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 50%; width: 7px; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); border-bottom-left-radius: 4px; }
+.projects { display: flex; flex-direction: column; gap: 2px; }
+.projects button { text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+.projects button[aria-current="true"] { font-weight: 700; }
+.projects button:not([aria-current="true"]) { color: var(--muted); }
+
+/* board */
+.block { display: flex; flex-direction: column; gap: 10px; }
+.block > header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.block h2 { font-size: 17px; letter-spacing: -0.01em; }
+.count { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 10px; background: var(--wait-wash); color: var(--wait); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.card.ask { border-color: var(--wait); }
+.card h3 { font-size: 15px; letter-spacing: -0.01em; }
+.kv { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 13px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.price { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; border-radius: 6px; background: var(--soft); flex-wrap: wrap; }
+.price strong { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+.price span { font-size: 12px; color: var(--muted); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.btn { transition: background-color .1s, border-color .1s; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .6; cursor: default; }
+.btn.danger { color: var(--stop); }
+.node, .projects button, .chips button, tbody td { transition: background-color .1s; }
+.confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border-radius: 6px; background: var(--wait-wash); font-size: 13px; }
+.confirm strong { color: var(--wait); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 20; display: flex; gap: 12px; align-items: center;
+  background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: 8px; font-size: 13px; max-width: calc(100% - 32px); animation: toast .2s ease-out; }
+.toast button { background: transparent; border: 0; color: var(--paper); font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; }
+@keyframes toast { from { opacity: 0; transform: translate(-50%, 8px); } }
+.thinking { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); font-size: 13px; }
+.thinking i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+.thinking i:nth-child(2) { animation-delay: .2s; } .thinking i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+.kbd { font-family: var(--mono); font-size: 11px; padding: 0 5px; border: 1px solid var(--rule); border-radius: 4px; color: var(--muted); }
+.chart-wrap { position: relative; }
+.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 6px 8px; font-size: 12px; white-space: nowrap; box-shadow: 0 4px 12px rgba(18,26,36,.12); }
+.tip strong { display: block; font-size: 14px; }
+.chart .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.chart .legend span { display: inline-flex; gap: 6px; align-items: center; }
+.chart .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.who { font-size: 12px; color: var(--muted); }
+.pill { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+.pill.run { background: var(--accent-wash); color: var(--accent); }
+.pill.good { background: var(--pass-wash); color: var(--pass); }
+.pill.bad { background: var(--stop-wash); color: var(--stop); }
+.pill.wait { background: var(--wait-wash); color: var(--wait); }
+.pill.plain { background: var(--soft); color: var(--muted); }
+.meter { display: flex; flex-direction: column; gap: 4px; }
+.meter .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.meter .track { position: relative; height: 8px; background: var(--soft); border-radius: 4px; }
+.meter .fill { height: 100%; background: var(--accent); border-radius: 4px; }
+.meter .cap { position: absolute; right: 0; top: -3px; bottom: -3px; width: 2px; background: var(--stop); }
+.empty { border: 1px dashed var(--rule); border-radius: 10px; padding: 16px; color: var(--muted); font-size: 13px; }
+.tablebox { overflow-x: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { font-weight: 500; color: var(--muted); font-size: 12px; }
+tr:last-child td { border-bottom: 0; }
+td.n { text-align: right; }
+th.n { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr:hover td { background: var(--soft); }
+.best { color: var(--pass); font-weight: 700; }
+
+/* run detail */
+.back { align-self: flex-start; }
+.detail-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.detail-head h2 { font-size: 22px; letter-spacing: -0.02em; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+.stats div { padding: 12px 14px; border-left: 1px solid var(--rule); display: flex; flex-direction: column; gap: 2px; }
+.stats div:first-child { border-left: 0; }
+.stats strong { font-size: 20px; font-weight: 800; }
+.stats span { font-size: 12px; color: var(--muted); }
+.chart { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.prose { max-width: 62ch; font-size: 14px; }
+
+/* agent */
+.agent-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 0 12px; height: 30px; cursor: pointer; color: var(--muted); font-size: 13px; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.feed { overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.msg { display: flex; flex-direction: column; gap: 4px; max-width: 100%; }
+.msg .from { font-size: 12px; color: var(--muted); }
+.msg .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.me { align-items: flex-end; }
+.msg.me .body { background: var(--accent-wash); padding: 8px 12px; border-radius: 10px; max-width: 90%; }
+.act { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; display: flex; gap: 10px; align-items: center; font-size: 13px; background: var(--paper); }
+.act button { margin-left: auto; }
+.composer { border-top: 1px solid var(--rule); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips button { border: 1px solid var(--rule); background: var(--paper); border-radius: 14px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.compose-row { display: flex; gap: 8px; }
+.compose-row textarea { flex: 1; min-width: 0; resize: none; height: 40px; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; }
+.term { background: var(--term); color: var(--term-ink); font-family: var(--mono); font-size: 12px; line-height: 1.6; padding: 12px 14px; overflow: auto; white-space: pre; min-height: 0; }
+.term .c { color: var(--term-dim); } .term .g { color: var(--term-ok); } .term .y { color: var(--term-warn); }
+.typing { color: var(--muted); font-size: 13px; }
+
+@media (max-width: 1100px) { .panes { grid-template-columns: 220px minmax(0, 1fr) 340px; } }
+@media (max-width: 900px) {
+  .tabs { display: flex; }
+  .panes { grid-template-columns: minmax(0, 1fr); }
+  .pane { display: none; }
+  .pane.show { display: flex; }
+  .right.show { display: grid; }
+  .left, .right { border: 0; }
+  .spend { min-width: 0; order: 5; flex-basis: 100%; }
+  .top .grow { display: none; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats div:nth-child(3) { border-left: 0; } .stats div:nth-child(n+3) { border-top: 1px solid var(--rule); }
+  .top .note { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .btn:active:not(:disabled) { transform: none; } .thinking i, .toast { animation: none; } .thinking i { opacity: .6; } }
+
+.plink { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.plink:hover { background: var(--soft); } .plink[aria-current="page"] { background: var(--accent-wash); font-weight: 700; }
+.projects button[aria-current="true"] { background: var(--accent-wash); color: var(--ink); }
+.dot.run { background: var(--accent); }
+code { font-family: var(--mono); font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+td.wrap { white-space: normal; min-width: 220px; }
+select { font: inherit; height: 32px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--ink); padding: 0 8px; max-width: 100%; }
+.pill.running, .pill.queued { background: var(--accent-wash); color: var(--accent); }
+.pill.done { background: var(--pass-wash); color: var(--pass); }
+.pill.failed, .pill.diverged, .pill.rule, .pill.budget_exceeded, .pill.stalled { background: var(--stop-wash); color: var(--stop); }
+.pill.stopped, .pill.cancelled, .pill.unknown { background: var(--soft); color: var(--muted); }
+pre.log, pre.diff, pre.notes { margin: 0; font-family: var(--mono); font-size: 12px; line-height: 1.55; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px; overflow: auto; max-height: 50vh; white-space: pre; }
+pre.notes { white-space: pre-wrap; font-family: var(--font); font-size: 14px; max-height: none; }
+.diff .a { background: var(--add); display: block; } .diff .d { background: var(--del); display: block; } .diff .h { color: var(--accent); display: block; }
+.act.tool, .act.result { padding: 5px 10px; font-size: 12px; color: var(--muted); }
+.act .mono { overflow-wrap: anywhere; white-space: normal; }
+.msg.error .body { color: var(--stop); }
+.err { color: var(--stop); font-size: 13px; margin: 0; } .err:empty { display: none; }
+.banner { padding: 12px 14px; border-radius: 8px; background: var(--stop-wash); color: var(--ink); font-size: 13px; }
+.banner a { color: var(--accent); }
+.term span { white-space: pre-wrap; }
+.seg button { white-space: nowrap; }
+.mid > *, .block > * { flex-shrink: 0; }
+#spentBar { width: 0; }
+</style>
+
+<div class="app">
+  <header class="top">
+    <a class="brand" href="/home" title="Home">mimicplat</a>
+    <div class="proj"><strong id="pname">Loading…</strong><span id="psub">Live project</span></div>
+    <div class="grow"></div>
+    <div class="spend" aria-label="Approved spend today" id="spendBox">
+      <div class="row"><span>Approved today</span><span><strong id="spent">$0</strong> of <span id="daily">$0</span></span></div>
+      <div class="bar"><i id="spentBar"></i></div>
+    </div>
+    <div class="ws" id="liveBox" title="Data from the platform on Modal, refreshed every 10 seconds"><span class="dot idle" id="liveDot"></span><span id="liveText">Connecting</span></div>
+    <a class="btn ghost" href="/">Sign out</a>
+  </header>
+
+  <nav class="tabs" aria-label="Panes">
+    <button type="button" data-pane="left" aria-pressed="false">Experiments</button>
+    <button type="button" data-pane="mid" aria-pressed="true">Board</button>
+    <button type="button" data-pane="right" aria-pressed="false">Agent</button>
+  </nav>
+
+  <div class="panes">
+    <aside class="pane left" id="left">
+      <div class="projects" id="plist"><span class="sect">Projects</span></div>
+      <div class="block">
+        <span class="sect" id="treeHead">Experiments</span>
+        <ul class="tree" id="tree"></ul>
+      </div>
+      <div class="projects">
+        <span class="sect">Workspace</span>
+        <button type="button" id="goChanges"><span>Code changes</span><span class="muted" id="chgCount"></span></button>
+        <button type="button" id="goNotes"><span>Notes</span><span class="muted">NOTES.md</span></button>
+      </div>
+    </aside>
+
+    <main class="pane mid show" id="mid"><div class="empty">Loading the project from the platform. The first load takes a few seconds.</div></main>
+
+    <section class="pane right" id="right" aria-label="Project agent">
+      <div class="agent-head">
+        <div style="display:flex;flex-direction:column;line-height:1.2"><strong>Agent</strong><span class="note" id="agentState">Workspace on Modal</span></div>
+        <div class="seg" role="group" aria-label="Agent view">
+          <button type="button" id="vChat" aria-pressed="true">Chat</button>
+          <button type="button" id="vTerm" aria-pressed="false">Workspace</button>
+        </div>
+      </div>
+      <div class="feed" id="feed" aria-live="polite"></div>
+      <div class="term" id="term" hidden></div>
+      <div class="composer" id="composer">
+        <div class="chips" id="chips"></div>
+        <form class="compose-row" id="form">
+          <label for="ask" class="note" style="position:absolute;left:-9999px">Message the agent</label>
+          <textarea id="ask" placeholder="Ask about a run, or for the next experiment (press / to focus)"></textarea>
+          <button class="btn primary" type="submit" id="send">Send</button>
+        </form>
+        <p class="err" id="askErr" role="alert"></p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// The project workspace on live platform data: lineage (eval runs sit under the run they score), the board
+// (approvals, running runs, results by registered eval), run detail with the metrics the run reported, workspace
+// changes and notes, and the project's agent. Spending is approved only here; the agent can request, not approve.
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const usd = (v) => '$' + (v == null ? '0' : v < 1 ? Number(v).toFixed(3) : v < 10 ? Number(v).toFixed(2) : Math.round(v).toLocaleString('en-US'));
+const ago = (t) => { if (!t) return ''; const s = Date.now() / 1000 - t; return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 86400 * 2 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' d ago'; };
+const short = (s, n = 44) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const ACTIVE = new Set(['running', 'queued']);
+const BAD = new Set(['failed', 'diverged', 'rule', 'budget_exceeded', 'stalled']);
+const stateDot = (s) => (ACTIVE.has(s) ? 'run' : BAD.has(s) ? 'stop' : s === 'done' ? '' : 'idle');
+const stateText = { running: 'Running', queued: 'Queued', done: 'Done', failed: 'Failed', diverged: 'Diverged', rule: 'Stopped by rule', budget_exceeded: 'Hit its cap', stalled: 'Stalled', stopped: 'Stopped', cancelled: 'Cancelled', unknown: 'Unknown' };
+
+let name = new URLSearchParams(location.search).get('name') || '';
+let data = null, view = 'board', runId = null, waitingSince = 0, timer = null;
+const metricsCache = {};
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+  const j = await r.json().catch(() => ({ error: 'bad response' }));
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+function setLive(ok, text) { $('liveDot').className = 'dot' + (ok ? '' : ' stop'); $('liveText').textContent = text; }
+function toast(text) {
+  document.querySelector('.toast')?.remove();
+  const t = el('div', 'toast'); t.setAttribute('role', 'status'); t.appendChild(el('span', '', text));
+  document.body.appendChild(t); setTimeout(() => t.remove(), 5000);
+}
+
+// ---------- loading ----------
+async function loadProjects() {
+  const ps = await api('/api/projects');
+  if (!ps.length) { location.replace('/demo'); return false; }  // nothing live yet: show the example project
+  if (!name || !ps.some((p) => p.name === name)) { name = ps[0].name; history.replaceState(null, '', '/app?name=' + encodeURIComponent(name)); }
+  const box = $('plist'); box.querySelectorAll('a').forEach((a) => a.remove());
+  for (const p of ps) { const a = el('a', 'plink'); a.href = '/app?name=' + encodeURIComponent(p.name); if (p.name === name) a.setAttribute('aria-current', 'page');
+    a.append(el('span', '', p.name), el('span', 'muted', String(p.runs))); box.appendChild(a); }
+  const demo = el('a', 'plink'); demo.href = '/demo'; demo.append(el('span', 'muted', 'Example project'), el('span', 'muted', 'demo')); box.appendChild(demo);
+  return true;
+}
+async function load() {
+  if (!name) return;
+  try {
+    data = await api('/api/project?name=' + encodeURIComponent(name));
+    setLive(true, 'Live, ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    render();
+  } catch (e) { setLive(false, 'Offline'); if (!data) offline(e.message); }
+}
+function offline(msg) {
+  const mid = $('mid'); mid.textContent = '';
+  const d = el('div', 'banner'); d.append(el('strong', '', 'Live data unavailable. '), msg, el('br'), 'Start the server with ', el('code', '', '.venv/bin/python web/serve.py'), ' from the ARP folder, or open the ');
+  const a = el('a', '', 'example project'); a.href = '/demo'; d.append(a, '.'); mid.appendChild(d);
+}
+
+// ---------- derived data ----------
+const evalNames = () => Object.keys(data.evals).sort();
+const primary = () => evalNames()[0];
+function score(runId, ev) { const c = data.eval_results.table[runId]?.[ev]; return c && c.score != null ? c : null; }
+function fmtScore(c, ev) { if (!c) return '—'; const v = c.score; const s = Math.abs(v) >= 100 || Number.isInteger(v) ? String(v) : v.toPrecision(3); return s + (c.version !== data.evals[ev].version ? ` (v${c.version})` : ''); }
+const isBest = (runId, ev) => data.eval_results.best[ev] === runId;
+const label = (r) => r.reason || r.command;
+
+// ---------- top bar ----------
+function renderTop() {
+  $('pname').textContent = name;
+  const runs = data.runs.filter((r) => !r.eval);
+  const live = data.runs.filter((r) => ACTIVE.has(r.state)).length;
+  $('psub').textContent = `Live project, ${runs.length} run${runs.length === 1 ? '' : 's'}${live ? `, ${live} running` : ''}`;
+  const c = data.committed, p = data.policy;
+  $('spent').textContent = usd(c.today); $('daily').textContent = usd(p.daily_usd);
+  $('spentBar').style.width = Math.min(100, (c.today / (p.daily_usd || 1)) * 100).toFixed(1) + '%';
+  $('spendBox').title = `This month ${usd(c.month)} of ${usd(p.month_usd)}. Runs up to ${usd(p.auto_usd)} start without approval.`;
+}
+
+// ---------- lineage ----------
+function renderTree() {
+  const ul = $('tree'); ul.textContent = '';
+  const ev = primary();
+  $('treeHead').textContent = ev ? `Experiments (score: ${ev})` : 'Experiments';
+  const evalRuns = data.runs.filter((r) => r.eval);
+  const main = data.runs.filter((r) => !r.eval);
+  if (!main.length) { ul.appendChild(el('li', 'note', 'No runs yet. Ask the agent for the first experiment.')); return; }
+  const node = (r, depth) => {
+    const li = el('li', 'd' + depth);
+    const b = el('button', 'node'); b.type = 'button'; b.setAttribute('aria-current', String(view === 'run' && runId === r.run_id));
+    const sc = ev && !r.eval ? score(r.run_id, ev) : null;
+    const right = r.eval ? (r.metrics?.[r.eval.metric] != null ? String(r.metrics[r.eval.metric]) : '') : sc ? fmtScore(sc, ev) : '';
+    b.append(el('span', 'dot ' + stateDot(r.state)), el('span', 't', r.eval ? `eval ${r.eval.name} v${r.eval.version}` : short(label(r), 40)),
+      el('span', 'score' + (sc && isBest(r.run_id, ev) ? ' best' : ''), right),
+      el('span', 's', `${usd(r.cost_usd)}, ${(stateText[r.state] || r.state).toLowerCase()}, ${ago(r.created)}`));
+    b.title = r.command;
+    b.addEventListener('click', () => openRun(r.run_id));
+    li.appendChild(b); ul.appendChild(li);
+  };
+  for (const r of main) { node(r, 0); evalRuns.filter((e) => e.eval.target_run === r.run_id).forEach((e) => node(e, 1)); }
+  const orphans = evalRuns.filter((e) => !main.some((r) => r.run_id === e.eval.target_run)); orphans.forEach((e) => node(e, 0));
+  const n = (data.workspace?.status || '').split('\n').filter(Boolean).length;
+  $('chgCount').textContent = data.workspace?.exists ? (n ? `${n} file${n === 1 ? '' : 's'}` : 'clean') : 'no workspace';
+  for (const [id, v] of [['goChanges', 'changes'], ['goNotes', 'notes']]) $(id).setAttribute('aria-current', String(view === v));
+}
+
+// ---------- board ----------
+function kvList(rows) { const kv = el('dl', 'kv'); for (const [k, v] of rows) { kv.append(el('dt', '', k)); const dd = el('dd'); if (v instanceof Node) dd.appendChild(v); else dd.textContent = v; kv.appendChild(dd); } return kv; }
+const code = (t) => el('code', '', t);
+function approvalCard(a) {
+  const c = el('article', 'card ask');
+  const head = el('div', 'actions'); head.append(el('span', 'pill wait', 'Needs your approval'), el('span', 'who', `Requested ${ago(a.created)}`));
+  c.append(head, el('h3', '', short(a.reason || a.command, 90)));
+  c.appendChild(kvList([['Command', code(a.command || a.kind)], ['Keep it if', a.keep_if || 'not given'], ['Runs on', a.gpu], ['Policy', a.policy || '']]));
+  const pr = el('div', 'price'); pr.append(el('strong', '', usd(a.cap_usd)), el('span', '', 'hard cap: the run stops when it reaches this')); c.appendChild(pr);
+  const act = el('div', 'actions'); const err = el('p', 'err'); err.setAttribute('role', 'alert');
+  const ok = el('button', 'btn primary', `Approve up to ${usd(a.cap_usd)}`); ok.type = 'button';
+  const no = el('button', 'btn', 'Reject'); no.type = 'button';
+  const ask = el('button', 'btn ghost', 'Ask about it'); ask.type = 'button';
+  const decide = async (yes, btns) => {
+    btns.forEach((b) => (b.disabled = true)); btns[0].textContent = yes ? 'Approving…' : 'Rejecting…';
+    try { const o = await api('/api/approve', { id: a.id, approve: yes }); toast(yes ? (o.launched ? `Approved and started, stops at ${usd(a.cap_usd)}` : 'Approved') : 'Rejected'); await load(); }
+    catch (e) { err.textContent = e.message; render(); }
+  };
+  ok.addEventListener('click', () => {
+    if (a.cap_usd < 50) return decide(true, [ok, no]);
+    const box = el('div', 'confirm'); box.append(el('span', '', 'Spend up to '), el('strong', '', usd(a.cap_usd)), el('span', '', ' on this run?'));
+    const yes = el('button', 'btn primary', `Confirm ${usd(a.cap_usd)}`); yes.type = 'button';
+    const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
+    yes.addEventListener('click', () => decide(true, [yes, cancel]));
+    cancel.addEventListener('click', () => { box.replaceWith(act); ok.focus(); });
+    box.append(yes, cancel); act.replaceWith(box); yes.focus();
+  });
+  no.addEventListener('click', () => decide(false, [no, ok]));
+  ask.addEventListener('click', () => prefill(`Before I approve "${short(a.reason || a.command, 80)}" (cap ${usd(a.cap_usd)}): what is the risk, and is there a cheaper first step?`));
+  act.append(ok, no, ask); c.append(act, err);
+  return c;
+}
+function evalChangeCard(ch) {
+  const c = el('article', 'card ask');
+  const head = el('div', 'actions'); head.append(el('span', 'pill wait', ch.replaces ? `Eval change, replaces v${ch.replaces}` : 'New eval'), el('span', 'who', `Proposed by ${ch.by === 'agent' ? 'the agent' : ch.by}, ${ago(ch.created)}`));
+  c.append(head, el('h3', '', ch.name));
+  c.appendChild(kvList([['Command', code(ch.command)], ['Reports', `${ch.metric}, ${ch.higher_is_better ? 'higher' : 'lower'} is better`], ['Why', ch.reason || 'not given']]));
+  c.appendChild(el('p', 'note', 'Evals decide which results are kept. Approving freezes this code as the new version; scores from older versions stay labelled.'));
+  const act = el('div', 'actions'); const err = el('p', 'err'); err.setAttribute('role', 'alert');
+  for (const [lab, yes, cls] of [['Approve eval change', true, 'btn primary'], ['Reject', false, 'btn']]) {
+    const b = el('button', cls, lab); b.type = 'button';
+    b.addEventListener('click', async () => { b.disabled = true; try { await api('/api/eval-decide', { id: ch.id, approve: yes }); toast(yes ? `Eval ${ch.name} updated` : 'Eval change rejected'); await load(); } catch (e) { err.textContent = e.message; b.disabled = false; } });
+    act.appendChild(b);
+  }
+  c.append(act, err); return c;
+}
+function stopButton(r) {
+  const b = el('button', 'btn danger', 'Stop run'); b.type = 'button';
+  b.addEventListener('click', async () => {
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Click again to stop'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Stop run'; } }, 4000); return; }
+    b.disabled = true; b.textContent = 'Stopping…';
+    try { await api('/api/stop', { run: r.run_id }); toast('Stop requested; the run ends within about 15 seconds'); setTimeout(load, 2000); } catch (e) { b.textContent = e.message; }
+  });
+  return b;
+}
+function meter(r) {
+  const m = el('div', 'meter'); const row = el('div', 'row'); row.append(el('span', '', `Spent ${usd(r.cost_usd)}${r.step ? `, step ${r.step}` : ''}`), el('span', '', `stops at ${usd(r.cap_usd)}`));
+  const tr = el('div', 'track'); const f = el('div', 'fill'); f.style.width = Math.min(100, (r.cost_usd / (r.cap_usd || 1)) * 100).toFixed(1) + '%'; tr.append(f, el('div', 'cap')); m.append(row, tr); return m;
+}
+function runningCard(r) {
+  const c = el('article', 'card');
+  const head = el('div', 'actions'); head.append(el('span', 'pill run', stateText[r.state]), el('span', 'who', `${r.gpu}${r.gpus > 1 ? ' ×' + r.gpus : ''}, started ${ago(r.created)}`));
+  c.append(head, el('h3', '', short(r.eval ? `eval ${r.eval.name} on ${r.eval.target_run.replace(name + '-', '')}` : label(r), 90)));
+  const cmd = el('p'); cmd.appendChild(code(r.command)); c.append(cmd, meter(r));
+  const a = el('div', 'actions'); const open = el('button', 'btn', 'Open'); open.type = 'button'; open.addEventListener('click', () => openRun(r.run_id));
+  a.append(open, stopButton(r)); c.appendChild(a); return c;
+}
+function block(title, extra) { const s = el('section', 'block'); const h = el('header'); const left = el('div', 'actions'); left.appendChild(el('h2', '', title)); h.appendChild(left); if (extra) extra.forEach((x) => (x.parentNode ? 0 : (x.classList.contains('count') ? left : h).appendChild(x))); s.appendChild(h); return s; }
+function scoreControl() {
+  const names = evalNames(); const done = data.runs.filter((r) => r.state === 'done' && !r.eval && !data.eval_results.table[r.run_id]);
+  if (!names.length || !done.length) return null;
+  const f = el('div', 'actions');
+  const sel = el('select'); done.forEach((r) => { const o = el('option', '', short(label(r), 50)); o.value = r.run_id; sel.appendChild(o); });
+  const evs = el('select'); names.forEach((n) => { const o = el('option', '', `${n} v${data.evals[n].version}`); o.value = n; evs.appendChild(o); });
+  const b = el('button', 'btn', 'Score'); b.type = 'button';
+  b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Starting…'; try { const o = await api('/api/eval-run', { project: name, name: evs.value, target: sel.value }); toast(o.launched ? 'Eval run started' : 'Eval run waits for approval'); setTimeout(load, 3000); } catch (e) { b.textContent = e.message; } });
+  f.append(el('span', 'note', 'Score'), sel, el('span', 'note', 'with'), evs, b); return f;
+}
+function renderBoard() {
+  const mid = $('mid'); mid.textContent = '';
+  const asks = data.pending.length + data.eval_pending.length;
+  const b1 = block('Needs you', asks ? [el('span', 'count', String(asks))] : []);
+  if (asks) { const g = el('div', 'cards'); data.pending.forEach((a) => g.appendChild(approvalCard(a))); data.eval_pending.forEach((c) => g.appendChild(evalChangeCard(c))); b1.appendChild(g); }
+  else b1.appendChild(el('div', 'empty', `Nothing to approve. Runs above ${usd(data.policy.auto_usd)} and eval changes the agent proposes appear here.`));
+  mid.appendChild(b1);
+
+  const running = data.runs.filter((r) => ACTIVE.has(r.state));
+  const b2 = block('Running');
+  if (running.length) { const g = el('div', 'cards'); running.forEach((r) => g.appendChild(runningCard(r))); b2.appendChild(g); }
+  else b2.appendChild(el('div', 'empty', 'Nothing running. Approved runs start here and stop at their cap.'));
+  mid.appendChild(b2);
+
+  const names = evalNames();
+  const b3 = block('Results', [el('span', 'note', names.length ? 'Fixed tests: ' + names.map((n) => `${n} v${data.evals[n].version} (${data.evals[n].higher_is_better ? 'higher' : 'lower'} is better)`).join(', ') : 'No evals registered')]);
+  const ended = data.runs.filter((r) => !r.eval && !ACTIVE.has(r.state));
+  if (!ended.length) b3.appendChild(el('div', 'empty', 'No finished runs yet.'));
+  else {
+    const box = el('div', 'tablebox'); const t = el('table'); const hr = el('tr');
+    hr.appendChild(el('th', '', 'Experiment')); names.forEach((n) => hr.appendChild(el('th', 'n', n))); ['Cost', 'Code', 'State'].forEach((h, i) => hr.appendChild(el('th', i === 0 ? 'n' : '', h)));
+    const th = el('thead'); th.appendChild(hr); t.appendChild(th); const body = el('tbody');
+    for (const r of ended) {
+      const tr = el('tr'); tr.addEventListener('click', () => openRun(r.run_id));
+      const t0 = el('td', 'wrap'); t0.appendChild(el('span', '', short(label(r), 70))); t0.title = r.command; tr.appendChild(t0);
+      names.forEach((n) => { const c = score(r.run_id, n); tr.appendChild(el('td', 'n' + (c && isBest(r.run_id, n) ? ' best' : ''), fmtScore(c, n))); });
+      tr.append(el('td', 'n', usd(r.cost_usd)), el('td', 'mono', (r.commit || '—') + (r.dirty ? '+' : '')));
+      const td = el('td'); td.appendChild(el('span', 'pill ' + r.state, stateText[r.state] || r.state)); tr.appendChild(td); body.appendChild(tr);
+    }
+    t.appendChild(body); box.appendChild(t); b3.appendChild(box);
+  }
+  const sc = scoreControl(); if (sc) b3.appendChild(sc);
+  b3.appendChild(el('p', 'note', names.length ? 'Runs are judged by the registered evals, run on their frozen code. The best score per eval is green; scores from an older eval version are labelled.' : 'Register an eval with `mimicplat.cli evals add`, or ask the agent to propose one; you approve it here.'));
+  mid.appendChild(b3);
+}
+
+// ---------- run detail ----------
+const CW = 640, CH = 220, CL = 52, CR = 12, CT = 22, CB = 34;
+function niceTicks(lo, hi) { if (lo === hi) { lo -= 1; hi += 1; } const span = hi - lo, step0 = span / 4, mag = 10 ** Math.floor(Math.log10(step0)); const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0); const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step; const out = []; for (let v = a; v <= b + step / 2; v += step) out.push(+v.toPrecision(10)); return out; }
+const fmt = (v) => (Math.abs(v) >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : Math.abs(v) >= 1 ? +v.toPrecision(4) + '' : +v.toPrecision(3) + '');
+function mountChart(box, pts, metric, r) {
+  const xs = pts.map((p, i) => (p[0] ?? i)), ys = pts.map((p) => p[1]);
+  const ticks = niceTicks(Math.min(...ys), Math.max(...ys)), lo = ticks[0], hi = ticks[ticks.length - 1];
+  const x0 = xs[0], x1 = xs[xs.length - 1] === x0 ? x0 + 1 : xs[xs.length - 1];
+  const X = (v) => CL + ((v - x0) / (x1 - x0)) * (CW - CL - CR), Y = (v) => CT + ((hi - v) / (hi - lo)) * (CH - CT - CB);
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  const add = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
+  svg.setAttribute('viewBox', `0 0 ${CW} ${CH}`); svg.setAttribute('role', 'img'); svg.setAttribute('tabindex', '0'); svg.setAttribute('aria-label', `${metric} by step. Use the arrow keys to read values.`);
+  for (const v of ticks) { add('line', { x1: CL, x2: CW - CR, y1: Y(v), y2: Y(v), stroke: 'var(--rule)', 'stroke-width': 1, ...(v === 0 ? {} : { 'stroke-dasharray': '2 3' }) }); add('text', { x: CL - 6, y: Y(v) + 4, 'text-anchor': 'end' }, fmt(v)); }
+  for (const v of niceTicks(x0, x1).filter((v) => v >= x0 && v <= x1)) add('text', { x: X(v), y: CH - 16, 'text-anchor': 'middle' }, fmt(v));
+  add('text', { x: (CL + CW - CR) / 2, y: CH - 2, 'text-anchor': 'middle' }, 'Step');
+  const L = pts.length - 1;
+  if (BAD.has(r.state) || r.state === 'stopped') {  // why the run ended, at its last step
+    const x = X(xs[L]); add('line', { x1: x, x2: x, y1: CT - 6, y2: CH - CB, stroke: 'var(--stop)', 'stroke-width': 1, 'stroke-dasharray': '3 3' });
+    add('text', { x: x - 4, y: CT - 10, 'text-anchor': 'end', style: 'fill:var(--stop)' }, short(r.reason_end || stateText[r.state], 60));
+  }
+  add('polyline', { points: xs.map((x, i) => `${X(x).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+  add('circle', { cx: X(xs[L]), cy: Y(ys[L]), r: 4, fill: 'var(--accent)', stroke: 'var(--panel)', 'stroke-width': 2 });
+  add('text', { x: X(xs[L]) - 6, y: Y(ys[L]) - 9, 'text-anchor': 'end', style: 'fill:var(--ink);font-weight:700' }, fmt(ys[L]));
+  const hov = add('g', { visibility: 'hidden' }); const hx = document.createElementNS(NS, 'line'); const hd = document.createElementNS(NS, 'circle');
+  for (const [k, v] of Object.entries({ y1: CT, y2: CH - CB, stroke: 'var(--muted)', 'stroke-width': 1 })) hx.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ r: 4, fill: 'var(--accent)', stroke: 'var(--panel)', 'stroke-width': 2 })) hd.setAttribute(k, v);
+  hov.append(hx, hd);
+  add('rect', { x: CL, y: CT, width: CW - CL - CR, height: CH - CT - CB, fill: 'transparent' });
+  const wrap = el('div', 'chart-wrap'); wrap.appendChild(svg); const tip = el('div', 'tip'); tip.hidden = true; wrap.appendChild(tip); box.appendChild(wrap);
+  let idx = L;
+  const show = (i) => {
+    idx = Math.max(0, Math.min(L, i)); const x = X(xs[idx]), y = Y(ys[idx]);
+    hov.setAttribute('visibility', 'visible'); hx.setAttribute('x1', x); hx.setAttribute('x2', x); hd.setAttribute('cx', x); hd.setAttribute('cy', y);
+    tip.textContent = ''; tip.append(el('strong', '', fmt(ys[idx])), el('span', 'muted', `${metric} at step ${fmt(xs[idx])}`)); tip.hidden = false;
+    const rc = svg.getBoundingClientRect(), k = rc.width / CW;
+    tip.style.left = Math.min(Math.max(0, x * k + 10), rc.width - tip.offsetWidth) + 'px'; tip.style.top = Math.max(0, y * k - tip.offsetHeight - 10) + 'px';
+  };
+  svg.addEventListener('pointermove', (e) => { const rc = svg.getBoundingClientRect(), vx = ((e.clientX - rc.left) / rc.width) * CW; let b = 0; xs.forEach((v, i) => { if (Math.abs(X(v) - vx) < Math.abs(X(xs[b]) - vx)) b = i; }); show(b); });
+  svg.addEventListener('pointerleave', () => { hov.setAttribute('visibility', 'hidden'); tip.hidden = true; });
+  svg.addEventListener('focus', () => show(idx)); svg.addEventListener('blur', () => { hov.setAttribute('visibility', 'hidden'); tip.hidden = true; });
+  svg.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); show(idx + (e.key === 'ArrowRight' ? 1 : -1)); } });
+}
+function seriesTable(pts, metric) {
+  const wrap = el('div', 'tablebox'); wrap.style.maxHeight = '260px'; wrap.style.overflow = 'auto';
+  const t = el('table'); const hr = el('tr'); hr.append(el('th', 'n', 'Step'), el('th', 'n', metric)); const th = el('thead'); th.appendChild(hr); t.appendChild(th);
+  const b = el('tbody'); pts.forEach((p) => { const tr = el('tr'); tr.style.cursor = 'default'; tr.append(el('td', 'n', String(p[0] ?? '')), el('td', 'n', fmt(p[1]))); b.appendChild(tr); });
+  t.appendChild(b); wrap.appendChild(t); return wrap;
+}
+function metricsSection(r, mid) {
+  const sec = el('section', 'block'); const h = el('header'); const left = el('div', 'actions'); left.appendChild(el('h2', '', 'Metrics')); h.appendChild(left);
+  const tg = el('button', 'btn ghost', 'Show as table'); tg.type = 'button'; h.appendChild(tg); sec.appendChild(h);
+  const body = el('div'); body.appendChild(el('div', 'empty', 'Loading what the run reported…')); sec.appendChild(body); mid.appendChild(sec);
+  let asTable = false, pick = null, series = null;
+  const draw = () => {
+    body.textContent = '';
+    const keys = Object.keys(series).filter((k) => series[k].length);
+    if (!keys.length) { body.appendChild(el('div', 'empty', 'This run reported no metrics. Scripts report them with `import arp; arp.log(step, name=value)`.')); tg.hidden = true; return; }
+    pick = keys.includes(pick) ? pick : keys.includes('loss') ? 'loss' : keys[0];
+    if (keys.length > 1) { const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Metric'); seg.style.flexWrap = 'wrap';
+      keys.slice(0, 8).forEach((k) => { const b = el('button', '', k); b.type = 'button'; b.setAttribute('aria-pressed', String(k === pick)); b.addEventListener('click', () => { pick = k; draw(); }); seg.appendChild(b); }); body.appendChild(seg); }
+    const pts = series[pick];
+    if (asTable) body.appendChild(seriesTable(pts, pick));
+    else { const box = el('div', 'chart'); body.appendChild(box); if (pts.length > 1) mountChart(box, pts, pick, r); else box.appendChild(el('p', 'note', `${pick} = ${fmt(pts[0][1])} at step ${pts[0][0]}`)); }
+  };
+  tg.addEventListener('click', () => { asTable = !asTable; tg.textContent = asTable ? 'Show as chart' : 'Show as table'; if (series) draw(); });
+  const cached = metricsCache[r.run_id];
+  const fresh = cached && (!ACTIVE.has(r.state) || Date.now() - cached.at < 15000);
+  (fresh ? Promise.resolve(cached.series) : api('/api/metrics?run=' + encodeURIComponent(r.run_id)).then((j) => { metricsCache[r.run_id] = { series: j.series, at: Date.now() }; return j.series; }))
+    .then((s) => { series = s; draw(); }).catch((e) => { body.textContent = ''; body.appendChild(el('div', 'empty', e.message)); });
+}
+function renderRun() {
+  const r = data.runs.find((x) => x.run_id === runId); const mid = $('mid'); mid.textContent = '';
+  const back = el('button', 'btn ghost back', 'Back to board'); back.type = 'button'; back.addEventListener('click', toBoard); mid.appendChild(back);
+  if (!r) { mid.appendChild(el('div', 'empty', 'This run is no longer in the project’s recent runs.')); return; }
+  const head = el('div', 'detail-head'); const left = el('div');
+  left.append(el('h2', '', r.eval ? `eval ${r.eval.name} v${r.eval.version}` : short(label(r), 90)));
+  const sub = el('p', 'muted'); sub.appendChild(code(r.command)); left.appendChild(sub);
+  head.append(left, el('span', 'pill ' + r.state, stateText[r.state] || r.state)); mid.appendChild(head);
+  const ev = primary(), sc = ev && !r.eval ? score(r.run_id, ev) : null;
+  const stats = el('div', 'stats');
+  for (const [v, l] of [[`${usd(r.cost_usd)}`, `billed, cap ${usd(r.cap_usd)}`], [String(r.step || 0), 'last step'],
+    [r.eval ? (r.metrics?.[r.eval.metric] ?? '—') + '' : sc ? fmtScore(sc, ev) : '—', r.eval ? r.eval.metric : ev ? ev + (sc && isBest(r.run_id, ev) ? ', best' : '') : 'no eval yet'],
+    [r.gpu + (r.gpus > 1 ? ' ×' + r.gpus : ''), 'hardware, image ' + (r.image || 'base')]]) { const d = el('div'); d.append(el('strong', '', v), el('span', '', l)); stats.appendChild(d); }
+  mid.appendChild(stats);
+  if (ACTIVE.has(r.state)) mid.appendChild(meter(r));
+  const sec = el('section', 'block'); sec.appendChild(el('h2', '', 'What happened'));
+  const rows = [['Why', r.reason || 'not given'], ['Keep it if', r.keep_if || 'not given'], ['Ended', r.reason_end || (r.state === 'done' ? 'finished' : stateText[r.state] || r.state)],
+    ['Code', (r.commit || 'no commit') + (r.dirty ? ' with uncommitted changes' : '')], ['Stop rules', (r.rules || []).map((x) => `${x.metric} ${x.op} ${x.value}`).join(', ') || 'cap, stall and non-finite checks only'],
+    ['Approved by', r.approved_by || ''], ['Outputs', r.outputs.join(', ') || 'none'], ['Started', ago(r.created)]];
+  if (r.eval) rows.unshift(['Scores', `${r.eval.target_run.replace(name + '-', '')} with ${r.eval.name} v${r.eval.version}`]);
+  sec.appendChild(kvList(rows)); mid.appendChild(sec);
+  const scores = evalNames().map((n) => [n, score(r.run_id, n)]).filter(([, c]) => c);
+  if (scores.length) { const s2 = el('section', 'block'); s2.appendChild(el('h2', '', 'Eval scores')); s2.appendChild(kvList(scores.map(([n, c]) => [n, fmtScore(c, n) + (isBest(r.run_id, n) ? ', best in project' : '')]))); mid.appendChild(s2); }
+  metricsSection(r, mid);
+  const ls = el('section', 'block'); ls.appendChild(el('h2', '', 'Output')); const pre = el('pre', 'log', 'Loading output…'); ls.appendChild(pre); mid.appendChild(ls);
+  api('/api/logs?run=' + encodeURIComponent(r.run_id)).then((j) => { pre.textContent = j.text || 'No output yet.'; pre.scrollTop = pre.scrollHeight; }).catch((e) => { pre.textContent = e.message; });
+  const a = el('div', 'actions');
+  if (ACTIVE.has(r.state)) a.appendChild(stopButton(r));
+  const askB = el('button', 'btn', 'Ask the agent about this run'); askB.type = 'button';
+  askB.addEventListener('click', () => prefill(`Look at run ${r.run_id} (${short(label(r), 60)}): what should I learn from it, and what would you try next?`));
+  a.appendChild(askB); mid.appendChild(a);
+}
+
+// ---------- workspace views ----------
+function renderChanges() {
+  const mid = $('mid'); mid.textContent = ''; const ws = data.workspace;
+  const back = el('button', 'btn ghost back', 'Back to board'); back.type = 'button'; back.addEventListener('click', toBoard); mid.appendChild(back);
+  if (!ws.exists) { mid.appendChild(el('div', 'empty', `No agent workspace yet. Create it with \`mimicplat.cli workspace init --project ${name} --repo .\``)); return; }
+  const b1 = block('Uncommitted changes');
+  if (ws.diff) { const pre = el('pre', 'diff'); for (const line of ws.diff.split('\n')) pre.appendChild(el('span', line.startsWith('+') && !line.startsWith('+++') ? 'a' : line.startsWith('-') && !line.startsWith('---') ? 'd' : line.startsWith('@@') ? 'h' : '', line + '\n')); b1.appendChild(pre); }
+  else b1.appendChild(el('div', 'empty', 'No uncommitted changes.'));
+  if (ws.status) b1.appendChild(el('pre', 'log', ws.status));
+  mid.appendChild(b1);
+  const b2 = block('Commits'); b2.appendChild(el('pre', 'log', ws.log || 'No commits.')); mid.appendChild(b2);
+}
+function renderNotes() {
+  const mid = $('mid'); mid.textContent = ''; const ws = data.workspace;
+  const back = el('button', 'btn ghost back', 'Back to board'); back.type = 'button'; back.addEventListener('click', toBoard); mid.appendChild(back);
+  const b = block('Notes', [el('span', 'note', 'NOTES.md, kept by the agent')]);
+  b.appendChild(ws.exists ? el('pre', 'notes', ws.notes || 'NOTES.md is empty.') : el('div', 'empty', 'No workspace yet.')); mid.appendChild(b);
+}
+
+// ---------- agent ----------
+const ROLE = { user: 'You', event: 'Platform', agent: 'Agent', tool: 'Tool', result: 'Turn ended', error: 'Error' };
+function renderAgent() {
+  const ws = data.workspace, feed = $('feed');
+  const stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
+  feed.textContent = '';
+  if (!ws.exists) { feed.appendChild(el('p', 'note', 'No workspace yet, so the agent has nowhere to work. Create one with `mimicplat.cli workspace init`.')); $('send').disabled = true; return; }
+  $('send').disabled = false;
+  const rows = ws.transcript || [];
+  const last = rows[rows.length - 1];
+  const working = last && ['user', 'event', 'tool', 'agent'].includes(last.role);
+  if (last && last.t > waitingSince) waitingSince = 0;
+  const live = data.runs.filter((r) => ACTIVE.has(r.state)).length, asks = data.pending.length + data.eval_pending.length;
+  $('agentState').textContent = working || waitingSince ? 'Working' : (live ? `Watching ${live} run${live > 1 ? 's' : ''}` : 'Idle') + (asks ? `, ${asks} waiting for you` : '');
+  if (!rows.length) feed.appendChild(el('p', 'note', 'No conversation yet. Ask the agent to look at the repository or plan the next run.'));
+  for (const r of rows.slice(-120)) {
+    if (r.role === 'tool' || r.role === 'result' || r.role === 'event') {
+      const a = el('div', 'act ' + r.role);
+      const text = r.role === 'tool' ? `${r.name.replace('mcp__mimicplat__', '')}  ${Object.values(r.input || {}).join(' ').slice(0, 160)}` : r.role === 'result' ? `Turn ended${r.subtype && r.subtype !== 'success' ? ' (' + r.subtype + ')' : ''}${r.cost_usd != null ? ', agent cost ' + usd(r.cost_usd) : ''}` : r.text;
+      a.append(el('span', 'dot ' + (r.role === 'tool' ? 'run' : r.role === 'event' ? 'wait' : 'idle')), el('span', r.role === 'tool' ? 'mono' : '', text)); feed.appendChild(a); continue;
+    }
+    const m = el('div', 'msg' + (r.role === 'user' ? ' me' : '') + (r.role === 'error' ? ' error' : ''));
+    m.append(el('span', 'from', `${ROLE[r.role] || r.role}, ${ago(r.t)}`), el('div', 'body', r.text)); feed.appendChild(m);
+  }
+  if (working || waitingSince) { const w = el('div', 'thinking'); w.append(el('i'), el('i'), el('i'), el('span', '', ' working in the workspace')); feed.appendChild(w); }
+  if (stick || waitingSince) feed.scrollTop = feed.scrollHeight;
+  renderTerm(ws);
+}
+function renderTerm(ws) {
+  const t = $('term'); t.textContent = '';
+  const line = (cls, text) => { t.appendChild(el('span', cls, text + '\n')); };
+  line('c', '# Read-only view of the agent workspace on Modal (/ws/' + name + '/repo). An interactive terminal is not built yet.');
+  line('g', '$ git status --short'); line('', ws.status || '(clean)');
+  line('g', '$ git log --oneline'); line('', (ws.log || '').split('\n').filter(Boolean).map((l) => { const [h, , when, ...s] = l.split('\t'); return `${h}  ${s.join(' ')}  (${when})`; }).join('\n') || '(no commits)');
+}
+async function send(text) {
+  text = text.trim(); if (!text || !data?.workspace?.exists) return;
+  const b = $('send'); b.disabled = true; b.textContent = 'Sending…'; $('askErr').textContent = '';
+  try {
+    await api('/api/ask', { project: name, message: text }); $('ask').value = '';
+    waitingSince = Date.now() / 1000; renderAgent();
+    const m = el('div', 'msg me'); m.append(el('span', 'from', 'You, just now'), el('div', 'body', text)); $('feed').insertBefore(m, $('feed').lastChild);
+    poll(3000);
+  } catch (e) { $('askErr').textContent = e.message; }
+  b.disabled = false; b.textContent = 'Send';
+}
+function prefill(text) { showPane('right'); setAgentView(false); $('ask').value = text; $('ask').focus(); }
+$('form').addEventListener('submit', (e) => { e.preventDefault(); send($('ask').value); });
+$('ask').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } });
+for (const c of ['Propose the next experiment', 'Summarize the latest run', 'What should we evaluate?']) { const b = el('button', '', c); b.type = 'button'; b.addEventListener('click', () => prefill(c)); $('chips').appendChild(b); }
+function setAgentView(term) {
+  $('vChat').setAttribute('aria-pressed', String(!term)); $('vTerm').setAttribute('aria-pressed', String(term));
+  $('feed').hidden = term; $('composer').hidden = term; $('term').hidden = !term;
+}
+$('vChat').addEventListener('click', () => setAgentView(false));
+$('vTerm').addEventListener('click', () => setAgentView(true));
+
+// ---------- navigation ----------
+function showPane(n) {
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('show', p.id === n));
+  document.querySelectorAll('[data-pane]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pane === n)));
+}
+document.querySelectorAll('[data-pane]').forEach((b) => b.addEventListener('click', () => showPane(b.dataset.pane)));
+function openRun(id) { view = 'run'; runId = id; render(); if (window.matchMedia('(max-width: 900px)').matches) showPane('mid'); $('mid').scrollTop = 0; }
+function toBoard() { view = 'board'; runId = null; render(); }
+$('goChanges').addEventListener('click', () => { view = 'changes'; render(); showPane('mid'); });
+$('goNotes').addEventListener('click', () => { view = 'notes'; render(); showPane('mid'); });
+document.addEventListener('keydown', (e) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  if (e.key === '/' && !typing) { e.preventDefault(); prefill($('ask').value); }
+  else if (e.key === 'Escape') { if (typing) document.activeElement.blur(); else if (view !== 'board') toBoard(); }
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement?.classList.contains('node')) {
+    e.preventDefault(); const all = [...document.querySelectorAll('.node')]; const i = all.indexOf(document.activeElement);
+    all[Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
+  }
+});
+
+// Re-render without losing the reader's place: the board and run views redraw only when the user is not mid-action.
+function render() {
+  if (!data) return;
+  renderTop(); renderTree(); renderAgent();
+  const busy = $('mid').querySelector('.confirm, select:focus, button:disabled');
+  if (busy && render.lastView === view + runId) return;
+  const y = $('mid').scrollTop;
+  ({ board: renderBoard, run: renderRun, changes: renderChanges, notes: renderNotes })[view]();
+  if (render.lastView === view + runId) $('mid').scrollTop = y;
+  render.lastView = view + runId;
+}
+function poll(ms) { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await load(); poll(waitingSince ? 3000 : 10000); }, ms); }
+
+// A draft started on the home page lands in the agent box, ready to send.
+function takeDraft() {
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem('arp-draft') || 'null'); sessionStorage.removeItem('arp-draft'); } catch (e) {}
+  if (d && d.text && Date.now() - d.at < 10 * 60 * 1000) prefill(d.text);
+}
+
+(async () => {
+  try { if (!(await loadProjects())) return; } catch (e) { setLive(false, 'Offline'); offline(e.message); return; }
+  await load(); takeDraft(); poll(10000);
+})();
+</script>

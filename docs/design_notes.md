@@ -74,7 +74,7 @@ diagnose, report), with guardrails only where money is spent and results are jud
    a second init, workspace info, the missing-key path, agent approvals refused. Chosen over a Modal Sandbox because
    function containers already have Modal credentials for the platform tools; an interactive terminal can use a
    Sandbox later.
-4. Done: the live project page (`web/project.html`, `/p?name=`) over `web/api.py`: approvals with approve and
+4. Done: the live project page (first `web/project.html`, now merged into the workspace `web/app.html`, `/app?name=`) over `web/api.py`: approvals with approve and
    reject, running runs with spend and stop, all runs with lineage and logs, workspace diff and commits, notes, and
    the agent transcript with a message box.
 5. Done: the eval registry (`mimicplat/evals.py`). Named evals per project with a metric and direction; code frozen

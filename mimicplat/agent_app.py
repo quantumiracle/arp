@@ -63,6 +63,10 @@ def _log(project: str, row: dict):
   os.makedirs(os.path.dirname(p), exist_ok=True)
   with open(p, "a") as f:
     f.write(json.dumps({"t": time.time(), **row}) + "\n")
+  try:
+    ws_vol.commit()  # so the page shows the turn as it happens, not only when it ends
+  except Exception:
+    pass
 
 
 @app.function(volumes={WS: ws_vol}, secrets=_secrets(), timeout=3600, cpu=2.0, memory=8192)

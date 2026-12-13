@@ -3,6 +3,7 @@
 GET  /api/projects                 projects with command runs, newest activity first
 GET  /api/project?name=P           runs, pending approvals, budget and the agent workspace of one project
 GET  /api/logs?run=ID              last lines of a run's output
+GET  /api/metrics?run=ID           metrics the run reported with arp.log, per metric
 POST /api/stop      {"run": ID}
 POST /api/approve   {"id": ID, "approve": true|false}    the person's decision; approved command runs launch at once
 POST /api/ask       {"project": P, "message": text}      starts one agent turn in the background
@@ -69,6 +70,10 @@ def project(name: str) -> dict:
 
 def logs(run: str) -> dict:
   return {"run": run, "text": commands.logs(run, 120)}
+
+
+def metrics(run: str) -> dict:
+  return {"run": run, "series": commands.metrics(run)}
 
 
 def stop(run: str) -> dict:

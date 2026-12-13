@@ -26,9 +26,11 @@ WEB = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(WEB))
 sys.path.insert(0, str(WEB.parent))  # the mimicplat package, for live data
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8800
-ROUTES = {"p": "project.html", "": "login.html", "login": "login.html", "home": "home.html", "app": "workspace.html", "about": "landing.html"}
+ROUTES = {"": "login.html", "login": "login.html", "home": "home.html", "app": "app.html", "demo": "workspace.html", "about": "landing.html"}
+REDIRECTS = {"p": "/app"}  # the old live project page; /app is now the live workspace
 PAGES = [
-  ("workspace.html", "Workspace", "Daily project screen: experiment lineage, the approval board, the agent and a terminal.",
+  ("app.html", "Workspace (live)", "Daily project screen on live platform data: lineage, approvals, results by eval, run metrics, the real agent.", "local only"),
+  ("workspace.html", "Workspace (example)", "The same screen with figures from the PinTracker runs, shown when no live project exists.",
    "https://claude.ai/artifact/ChByxyYo4R8HCXDB9fYPuq"),
   ("landing.html", "Landing page", "Public page: what the platform does, receipts from real runs, the cost estimator and quote requests.",
    "https://claude.ai/artifact/ALGeTP82SjddtvvWkjPB4M"),
@@ -83,6 +85,7 @@ def _api(h, name: str, body: dict | None):
     if name == "api/projects": return _json(h, 200, api.projects())
     if name == "api/project": return _json(h, 200, api.project(q["name"]))
     if name == "api/logs": return _json(h, 200, api.logs(q["run"]))
+    if name == "api/metrics": return _json(h, 200, api.metrics(q["run"]))
     if body is not None and name == "api/stop": return _json(h, 200, api.stop(body["run"]))
     if body is not None and name == "api/approve": return _json(h, 200, api.approve(body["id"], bool(body["approve"])))
     if body is not None and name == "api/ask": return _json(h, 200, api.ask(body["project"], body["message"]))
@@ -107,13 +110,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
   def do_GET(self):
     name = self.path.split("?")[0].lstrip("/") or ""
-    if name in ("api/projects", "api/project", "api/logs"):
+    if name in ("api/projects", "api/project", "api/logs", "api/metrics"):
       return _api(self, name, None)
     if name in ("api/feed", "feed_snapshot.json"):
       import feed
       data = json.dumps(feed.feed(force="force=1" in self.path) if name == "api/feed" else json.loads((WEB / name).read_text())).encode()
       self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(data)))
       self.end_headers(); self.wfile.write(data); return
+    if name in REDIRECTS:
+      q = self.path.split("?", 1)[1] if "?" in self.path else ""
+      self.send_response(302); self.send_header("Location", REDIRECTS[name] + ("?" + q if q else "")); self.end_headers(); return
     if name == "pages":
       body = index()
     elif name in ROUTES:
