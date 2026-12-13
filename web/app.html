@@ -215,6 +215,10 @@ pre.notes { white-space: pre-wrap; font-family: var(--font); font-size: 14px; ma
 .act.tool, .act.result { padding: 5px 10px; font-size: 12px; color: var(--muted); }
 .act .mono { overflow-wrap: anywhere; white-space: normal; }
 .msg.error .body { color: var(--stop); }
+.md > * { margin: 0 0 6px; } .md > *:last-child { margin-bottom: 0; }
+.md-h { font-weight: 700; }
+.md-list { margin: 0 0 6px; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.md code { font-size: 12px; }
 .err { color: var(--stop); font-size: 13px; margin: 0; } .err:empty { display: none; }
 .banner { padding: 12px 14px; border-radius: 8px; background: var(--stop-wash); color: var(--ink); font-size: 13px; }
 .banner a { color: var(--accent); }
@@ -299,6 +303,41 @@ const stateText = { running: 'Running', queued: 'Queued', done: 'Done', failed: 
 let name = new URLSearchParams(location.search).get('name') || '';
 let data = null, view = 'board', runId = null, waitingSince = 0, timer = null;
 const metricsCache = {};
+const chartState = {};  // per run: which metric is shown, chart or table — kept across refreshes
+
+// The agent writes Markdown. Render the little of it that it uses — headings, bullets, numbers, bold, code — as
+// nodes, so a reply reads like a reply. Anything else stays literal text.
+function inline(target, text) {
+  const re = /`([^`]+)`|\*\*([^*]+)\*\*/g;
+  let at = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > at) target.append(text.slice(at, m.index));
+    target.appendChild(el(m[1] ? 'code' : 'strong', '', m[1] || m[2]));
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) target.append(text.slice(at));
+}
+function markdown(text) {
+  const box = el('div', 'body md');
+  let list = null;
+  for (const raw of String(text).split('\n')) {
+    const line = raw.trimEnd();
+    const bullet = /^\s*[-*]\s+(.*)$/.exec(line), numbered = /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
+    if (bullet || numbered) {
+      const want = bullet ? 'ul' : 'ol';
+      if (!list || list.tagName.toLowerCase() !== want) { list = el(want, 'md-list'); box.appendChild(list); }
+      const li = el('li'); inline(li, (bullet ? bullet[1] : numbered[2])); list.appendChild(li); continue;
+    }
+    list = null;
+    if (!line.trim()) continue;
+    const head = /^#{1,6}\s+(.*)$/.exec(line);
+    const para = el('p', head ? 'md-h' : '');
+    inline(para, head ? head[1] : line);
+    box.appendChild(para);
+  }
+  if (!box.childNodes.length) box.append(text);
+  return box;
+}
 
 async function api(path, body) {
   const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
@@ -551,19 +590,21 @@ function metricsSection(r, mid) {
   const sec = el('section', 'block'); const h = el('header'); const left = el('div', 'actions'); left.appendChild(el('h2', '', 'Metrics')); h.appendChild(left);
   const tg = el('button', 'btn ghost', 'Show as table'); tg.type = 'button'; h.appendChild(tg); sec.appendChild(h);
   const body = el('div'); body.appendChild(el('div', 'empty', 'Loading what the run reported…')); sec.appendChild(body); mid.appendChild(sec);
-  let asTable = false, pick = null, series = null;
+  const keep = (chartState[r.run_id] ||= { pick: null, asTable: false });
+  let series = null;
   const draw = () => {
     body.textContent = '';
+    tg.textContent = keep.asTable ? 'Show as chart' : 'Show as table';
     const keys = Object.keys(series).filter((k) => series[k].length);
     if (!keys.length) { body.appendChild(el('div', 'empty', 'This run reported no metrics. Scripts report them with `import arp; arp.log(step, name=value)`.')); tg.hidden = true; return; }
-    pick = keys.includes(pick) ? pick : keys.includes('loss') ? 'loss' : keys[0];
+    keep.pick = keys.includes(keep.pick) ? keep.pick : keys.includes('loss') ? 'loss' : keys[0];
     if (keys.length > 1) { const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Metric'); seg.style.flexWrap = 'wrap';
-      keys.slice(0, 8).forEach((k) => { const b = el('button', '', k); b.type = 'button'; b.setAttribute('aria-pressed', String(k === pick)); b.addEventListener('click', () => { pick = k; draw(); }); seg.appendChild(b); }); body.appendChild(seg); }
-    const pts = series[pick];
-    if (asTable) body.appendChild(seriesTable(pts, pick));
-    else { const box = el('div', 'chart'); body.appendChild(box); if (pts.length > 1) mountChart(box, pts, pick, r); else box.appendChild(el('p', 'note', `${pick} = ${fmt(pts[0][1])} at step ${pts[0][0]}`)); }
+      keys.slice(0, 8).forEach((k) => { const b = el('button', '', k); b.type = 'button'; b.setAttribute('aria-pressed', String(k === keep.pick)); b.addEventListener('click', () => { keep.pick = k; draw(); }); seg.appendChild(b); }); body.appendChild(seg); }
+    const pts = series[keep.pick];
+    if (keep.asTable) body.appendChild(seriesTable(pts, keep.pick));
+    else { const box = el('div', 'chart'); body.appendChild(box); if (pts.length > 1) mountChart(box, pts, keep.pick, r); else box.appendChild(el('p', 'note', `${keep.pick} = ${fmt(pts[0][1])} at step ${pts[0][0]}`)); }
   };
-  tg.addEventListener('click', () => { asTable = !asTable; tg.textContent = asTable ? 'Show as chart' : 'Show as table'; if (series) draw(); });
+  tg.addEventListener('click', () => { keep.asTable = !keep.asTable; if (series) draw(); });
   const cached = metricsCache[r.run_id];
   const fresh = cached && (!ACTIVE.has(r.state) || Date.now() - cached.at < 15000);
   (fresh ? Promise.resolve(cached.series) : api('/api/metrics?run=' + encodeURIComponent(r.run_id)).then((j) => { metricsCache[r.run_id] = { series: j.series, at: Date.now() }; return j.series; }))
@@ -643,7 +684,7 @@ function renderAgent() {
       a.append(el('span', 'dot ' + (r.role === 'tool' ? 'run' : r.role === 'event' ? 'wait' : 'idle')), el('span', r.role === 'tool' ? 'mono' : '', text)); feed.appendChild(a); continue;
     }
     const m = el('div', 'msg' + (r.role === 'user' ? ' me' : '') + (r.role === 'error' ? ' error' : ''));
-    m.append(el('span', 'from', `${ROLE[r.role] || r.role}, ${ago(r.t)}`), el('div', 'body', r.text)); feed.appendChild(m);
+    m.append(el('span', 'from', `${ROLE[r.role] || r.role}, ${ago(r.t)}`), r.role === 'user' ? el('div', 'body', r.text) : markdown(r.text)); feed.appendChild(m);
   }
   if (working || waitingSince) { const w = el('div', 'thinking'); w.append(el('i'), el('i'), el('i'), el('span', '', ' working in the workspace')); feed.appendChild(w); }
   if (stick || waitingSince) feed.scrollTop = feed.scrollHeight;

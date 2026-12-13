@@ -71,7 +71,9 @@ def run_command(command: str, cap_usd: float, reason: str, keep_if: str, project
   gpu: "" for CPU only, or H100, H200, A100-80GB, L40S, L4. image: "base" (Python 3.12 + numpy; pip install in the
   command if needed) or "supermimic". rules: stop the run when the latest arp.log row breaks one, e.g.
   [{"metric": "critic_loss", "op": ">", "value": 1000}]. Non-finite metrics, a stall of stall_min minutes and the
-  cap always stop it. Starts at once when the project's policy auto-approves the cap; otherwise returns an approval id."""
+  cap always stop it. Starts at once when the project's policy auto-approves the cap; otherwise it puts the request
+  on the user's board to approve or reject, and returns the approval id. This call IS how you propose a run: make it
+  rather than describing the run and asking for permission."""
   import os
   from mimicplat import commands
   project = project or os.environ.get("ARP_PROJECT", "")

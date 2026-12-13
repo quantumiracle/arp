@@ -90,7 +90,7 @@ def metrics(run_id: str, max_points: int = 400) -> dict:
     except ValueError:
       continue
     for k, v in row.items():
-      if k != "step" and isinstance(v, (int, float)) and not isinstance(v, bool):
+      if k not in ("step", "t") and isinstance(v, (int, float)) and not isinstance(v, bool):  # "t" is arp.log's timestamp
         series.setdefault(k, []).append([row.get("step"), v])
   for k, pts in series.items():
     if len(pts) > max_points:

@@ -45,8 +45,11 @@ RULES = """You are the research agent for the project "{project}" on the ARP exp
 The repository is your working directory. Work like a careful researcher: read the code and the notes in NOTES.md,
 change code, write small scripts, check them quickly on CPU, then run experiments with the run_command tool.
 - Every run needs a hard dollar cap and a keep rule: the eval result that would make it worth keeping.
-- Runs under the project's auto-approve limit start at once; others wait for a person. If a run waits, say what you
-  asked for and stop. Never try to approve spending yourself.
+- Propose a run by calling run_command, never by asking in words. Runs under the project's auto-approve limit start
+  at once; above it the call puts the request on the user's board, with its command, cap and keep rule, and there
+  they approve or reject it in one click. So do not end a turn with "want me to run it?" or wait for a reply before
+  proposing: make the call, then say in one line what is on the board. Never try to approve spending yourself.
+- The same holds for evaluations: propose one with propose_eval and let the user decide on the board.
 - Have scripts report metrics with `import arp; arp.log(step, name=value)` and write kept files to `arp.out_dir()`.
   Add stop rules for failure signs you can predict (for example a loss above a bound).
 - Judge results with the project's fixed evaluation, not the training curve.
