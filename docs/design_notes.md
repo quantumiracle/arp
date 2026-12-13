@@ -34,7 +34,7 @@ Wrap the platform as tools, keep money controls in the platform:
 
 | Tool | Backed by | Notes |
 |---|---|---|
-| `quote(spec)` | `mimicplat.estimate.quote` | price, time, memory check |
+| `quote(spec)` | `arp.plat.estimate.quote` | price, time, memory check |
 | `submit(spec, approval_token)` | `run_job` | needs a one-time token from the user's approval, bound to a dollar cap |
 | `status(run_id)`, `stop(run_id)` | status files, `mimicplat-control` Dict | live spend, manual stop |
 | `evaluate(run_id, ckpt)` | `eval_job` | fixed test |
@@ -42,9 +42,9 @@ Wrap the platform as tools, keep money controls in the platform:
 
 The supervisor in the Modal job enforces the cap, stalls and NaN stops whatever the agent does.
 
-Status (2026-11-26): option 1 is built as a local stdio server (`mimicplat/mcp_server.py`, `.mcp.json`) with
-approvals in `mimicplat/approvals.py`. Tested over MCP without spending: tool listing, quote, approval request,
-and `submit` refusing a pending approval. Not yet run end to end on a real job; the smoke spec `mimicplat/examples/mcp_smoke.json` (300 iterations on
+Status (2026-11-26): option 1 is built as a local stdio server (`arp/plat/mcp_server.py`, `.mcp.json`) with
+approvals in `arp/plat/approvals.py`. Tested over MCP without spending: tool listing, quote, approval request,
+and `submit` refusing a pending approval. Not yet run end to end on a real job; the smoke spec `arp/plat/examples/mcp_smoke.json` (300 iterations on
 1×H100, cap $1.50) is ready for that.
 
 Delivery options, in order:
@@ -63,12 +63,12 @@ Goal: every experiment gets the flexibility of the SuperMimic work (edit code, w
 diagnose, report), with guardrails only where money is spent and results are judged.
 
 1. Done: command runs. `run_cmd_base` / `run_cmd_supermimic` run any command on a frozen repo snapshot
-   (`mimicplat/snapshot.py`) with a generic supervisor: hard cap, stall, non-finite metrics, metric rules
+   (`arp/plat/snapshot.py`) with a generic supervisor: hard cap, stall, non-finite metrics, metric rules
    (`arp.log`). Lineage per run in `platform/registry/<id>.json` (commit, dirty flag, diff in
    `projects/<p>/snapshots/<id>.diff`, command, image, hardware, rules, approval).
 2. Done: approval policy per project (auto-approve limit, daily and monthly budgets on approved caps).
    CPU tests passed: normal finish, NaN stop, rule stop, cap stop, MCP run_command, refusal of a zero cap.
-3. Done, except the Claude call itself (needs the owner's key): the project agent (`mimicplat/agent_app.py`), one
+3. Done, except the Claude call itself (needs the owner's key): the project agent (`arp/plat/agent_app.py`), one
    Modal function per turn on a git workspace in the volume `arp-workspaces`, Claude Agent SDK with the platform MCP
    tools, session resume across turns, and run-end events that start a turn. Tested: workspace init and refusal of
    a second init, workspace info, the missing-key path, agent approvals refused. Chosen over a Modal Sandbox because
@@ -76,13 +76,13 @@ diagnose, report), with guardrails only where money is spent and results are jud
 4. Done: the live project page (first `web/project.html`, now merged into the workspace `web/app.html`, `/app?name=`) over `web/api.py`: approvals with approve and
    reject, running runs with spend and stop, all runs with lineage and logs, workspace diff and commits, notes, and
    the agent transcript with a message box.
-5. Done: the eval registry (`mimicplat/evals.py`). Named evals per project with a metric and direction; code frozen
+5. Done: the eval registry (`arp/plat/evals.py`). Named evals per project with a metric and direction; code frozen
    per proposal; eval runs execute the frozen copy against a target run's outputs; agent proposals wait for a
    person; versions kept with history; scores and the best result per eval on the project page (Evals tab) and in
    `evals list`. Tested on CPU: registration, scoring a finished run (1.0, best) and a diverged run (0.0), agent
    proposal pending and its self-approval refused, rejection from the web page, scoring from the web page.
 
-6. Done: turn control (`mimicplat/turns.py`). One turn at a time per project, claimed atomically, because a second
+6. Done: turn control (`arp/plat/turns.py`). One turn at a time per project, claimed atomically, because a second
    turn would work from the same half-finished checkout; messages that arrive during a turn are queued and the
    running turn drains them when it ends; the person can stop a turn from the page, which also drops the queue.
    A heartbeat task keeps the claim fresh and reads the stop request every three seconds, independent of the SDK's
@@ -92,7 +92,7 @@ diagnose, report), with guardrails only where money is spent and results are jud
    Found while testing: deleting a key from the Modal Dict inside the agent container did not take effect (a
    finished turn kept looking live), so turns.py clears keys by writing an empty value, which always worked.
 
-7. Done: the workspace terminal (`ws_exec` in `mimicplat/agent_app.py`, the Workspace tab of the agent panel). The
+7. Done: the workspace terminal (`ws_exec` in `arp/plat/agent_app.py`, the Workspace tab of the agent panel). The
    person types a shell command and it runs in the project's checkout on the volume. One container per command,
    not a session: the working directory carries over because the page sends back the one the shell ended in, but
    exported variables and background jobs do not. Output is combined stdout and stderr, capped at 20k characters,
@@ -101,6 +101,11 @@ diagnose, report), with guardrails only where money is spent and results are jud
    Tested through the page: `cd` into a subdirectory and back, a failing command's code, history, clear.
    Found while testing: `/ws` is a symlink into `/__modal/volumes/...`, so the path the shell reports has to be
    compared against the resolved repository path, not the mount path, or every `cd` looks like an escape attempt.
+
+8. Done: the whitepaper (`web/whitepaper.html`, served at `/whitepaper`, published as a claude.ai artifact).
+   What ARP is and the problem it is for, the loop with one diagram, the six design decisions with what each one
+   costs, what has actually run (with the billed numbers from the registry), and what is missing. Written to be
+   read by someone who has not seen the code.
 
 Open: an authenticated platform API so the agent container needs no Modal credentials;
 pruning `supermimic-vol`; the agent's cost while a turn is in flight — the Agent SDK reports cost

@@ -19,8 +19,8 @@ import time
 
 import modal
 
-from mimicplat import approvals, commands, evals, turns
-from mimicplat.cli import P, _list, _read_many
+from arp.plat import approvals, commands, evals, turns
+from arp.plat.cli import P, _list, _read_many
 
 _cache: dict = {}
 

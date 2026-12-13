@@ -1,20 +1,20 @@
-"""ARP command line (needs the deployed app: `modal deploy mimicplat/modal_plat.py`).
+"""ARP command line (needs the deployed app: `modal deploy arp/plat/modal_plat.py`).
 
-  python -m mimicplat.cli estimate  spec.json            # quote from measured history
-  python -m mimicplat.cli calibrate spec.json --wait     # ~100 iterations on the target hardware, then a tight quote
-  python -m mimicplat.cli launch    spec.json            # quote, confirm, run under the budget cap
-  python -m mimicplat.cli status    [RUN]                # live state of one run, or all
-  python -m mimicplat.cli stop      RUN
-  python -m mimicplat.cli eval      RUN --ckpt ckpt_0001000.pt --data lafan1
-  python -m mimicplat.cli approvals                      # spend the agent has asked for (mimicplat.mcp_server)
-  python -m mimicplat.cli approve   ID [--reject]
-  python -m mimicplat.cli run --project P --repo . --cap 2 [--gpu L4] [--rule "loss>1e3"] -- python train.py
-  python -m mimicplat.cli policy    P [--auto 5 --daily 50 --month 600]
-  python -m mimicplat.cli logs      RUN
-  python -m mimicplat.cli workspace init|show --project P [--repo .]   # the agent's copy of the repository
-  python -m mimicplat.cli ask       --project P "message"               # one agent turn (mimicplat/agent_app.py)
-  python -m mimicplat.cli evals list|add|approve|reject|run --project P ... # fixed tests (mimicplat/evals.py)
-  python -m mimicplat.cli dashboard --out docs/dashboard_snapshot.html
+  python -m arp.plat.cli estimate  spec.json            # quote from measured history
+  python -m arp.plat.cli calibrate spec.json --wait     # ~100 iterations on the target hardware, then a tight quote
+  python -m arp.plat.cli launch    spec.json            # quote, confirm, run under the budget cap
+  python -m arp.plat.cli status    [RUN]                # live state of one run, or all
+  python -m arp.plat.cli stop      RUN
+  python -m arp.plat.cli eval      RUN --ckpt ckpt_0001000.pt --data lafan1
+  python -m arp.plat.cli approvals                      # spend the agent has asked for (arp.plat.mcp_server)
+  python -m arp.plat.cli approve   ID [--reject]
+  python -m arp.plat.cli run --project P --repo . --cap 2 [--gpu L4] [--rule "loss>1e3"] -- python train.py
+  python -m arp.plat.cli policy    P [--auto 5 --daily 50 --month 600]
+  python -m arp.plat.cli logs      RUN
+  python -m arp.plat.cli workspace init|show --project P [--repo .]   # the agent's copy of the repository
+  python -m arp.plat.cli ask       --project P "message"               # one agent turn (arp/plat/agent_app.py)
+  python -m arp.plat.cli evals list|add|approve|reject|run --project P ... # fixed tests (arp/plat/evals.py)
+  python -m arp.plat.cli dashboard --out docs/dashboard_snapshot.html
 """
 
 from __future__ import annotations
@@ -30,12 +30,13 @@ from dataclasses import asdict, replace
 
 import modal
 
-from mimicplat.estimate import quote
-from mimicplat.prices import EVAL_GPU
-from mimicplat.spec import Spec
+from arp.plat.estimate import quote
+from arp.plat.prices import EVAL_GPU
+from arp.plat.spec import Spec
 
 VOL = "supermimic-vol"
-APP = "mimicplat"
+APP = "mimicplat"  # the Modal app and the Dicts below keep their old names: renaming them would
+                   # abandon the deployment and the stores holding approvals, policy, the ledger and evals
 P = "platform"
 
 
@@ -183,7 +184,7 @@ def _describe(r: dict) -> str:
 
 
 def cmd_approvals(a):
-  from mimicplat import approvals
+  from arp.plat import approvals
   for r in approvals.pending():
     q = r["quote"]
     cost = f"cost ${q['total_usd_p50']}..{q['total_usd_p90']}, " if "total_usd_p50" in q else ""
@@ -192,7 +193,7 @@ def cmd_approvals(a):
 
 
 def cmd_approve(a):
-  from mimicplat import approvals
+  from arp.plat import approvals
   r = approvals.get(a.id)
   if r is None:
     sys.exit(f"no approval {a.id}")
@@ -202,7 +203,7 @@ def cmd_approve(a):
   r = approvals.decide(a.id, approve=not a.reject)
   print(f"{a.id} {r['state']}")
   if r["state"] == "approved" and r.get("kind") == "command":
-    from mimicplat import commands
+    from arp.plat import commands
     print(f"launched {commands.launch(a.id)['run_id']}")
 
 
@@ -215,7 +216,7 @@ def _parse_rule(text: str) -> dict:
 
 
 def cmd_run(a):
-  from mimicplat import commands
+  from arp.plat import commands
   if a.command and a.command[0] == "--":
     a.command = a.command[1:]
   if not a.command:
@@ -229,11 +230,11 @@ def cmd_run(a):
   if out.get("launched"):
     print(f"approved by policy and launched ({out['policy']})")
   else:
-    print(f"waiting for approval: {out['policy']}\n  approve with: python -m mimicplat.cli approve {out['approval_id']}")
+    print(f"waiting for approval: {out['policy']}\n  approve with: python -m arp.plat.cli approve {out['approval_id']}")
 
 
 def cmd_policy(a):
-  from mimicplat import approvals
+  from arp.plat import approvals
   p = approvals.set_policy(a.project, auto_usd=a.auto, daily_usd=a.daily, month_usd=a.month) if any(
     v is not None for v in (a.auto, a.daily, a.month)) else approvals.policy(a.project)
   c = approvals.committed(a.project)
@@ -242,7 +243,7 @@ def cmd_policy(a):
 
 
 def cmd_logs(a):
-  from mimicplat import commands
+  from arp.plat import commands
   print(commands.logs(a.run, a.lines) or f"no output yet for {a.run}")
 
 
@@ -277,7 +278,7 @@ def cmd_ask(a):
 
 
 def cmd_evals(a):
-  from mimicplat import evals
+  from arp.plat import evals
   if a.action == "list":
     for name, ev in sorted(evals.registry(a.project).items()):
       print(f"{name} v{ev['version']}: `{ev['command']}` reports {ev['metric']} ({'higher' if ev['higher_is_better'] else 'lower'} is better), "
@@ -303,7 +304,7 @@ def cmd_evals(a):
 
 
 def cmd_dashboard(a):
-  from mimicplat.dashboard import build
+  from arp.plat.dashboard import build
   with concurrent.futures.ThreadPoolExecutor(3) as ex:
     reg_p, st_p, ev_p = ex.map(_list, [f"{P}/registry", f"{P}/status", f"{P}/evals"])
   regs, sts, evals = _read_many(reg_p), _read_many(st_p), _read_many(ev_p)
@@ -314,7 +315,7 @@ def cmd_dashboard(a):
 
 
 def main():
-  ap = argparse.ArgumentParser(prog="mimicplat")
+  ap = argparse.ArgumentParser(prog="arp")
   sub = ap.add_subparsers(required=True)
   s = sub.add_parser("estimate"); s.add_argument("spec"); s.set_defaults(f=cmd_estimate)
   s = sub.add_parser("calibrate"); s.add_argument("spec"); s.add_argument("--iterations", type=int, default=150)

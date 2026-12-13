@@ -107,7 +107,7 @@ def decide(aid: str, approve: bool, by: str = "cli") -> dict:
   if approve:
     ok, why = _fits_budget(rec.get("project", "default"), rec["cap_usd"])
     if not ok:
-      raise ValueError(f"over budget: {why}; raise the budget with `mimicplat.cli policy` first")
+      raise ValueError(f"over budget: {why}; raise the budget with `arp.plat.cli policy` first")
     _charge(rec.get("project", "default"), rec["cap_usd"])
   rec.update(state="approved" if approve else "rejected", decided=time.time(), decided_by=by)
   _d(DICT)[aid] = rec

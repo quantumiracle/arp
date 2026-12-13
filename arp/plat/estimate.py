@@ -10,8 +10,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from mimicplat.prices import DATA_HOURS, EVAL_GPU, EVAL_MINUTES, GPUS, gpu_rate
-from mimicplat.spec import Spec
+from arp.plat.prices import DATA_HOURS, EVAL_GPU, EVAL_MINUTES, GPUS, gpu_rate
+from arp.plat.spec import Spec
 
 # Measured on our runs (Nov 2026): seconds per iteration without probes, compile + warm-up seconds, peak GB at the
 # given motion hours per GPU. Calibrations append to the registry's history and take precedence.

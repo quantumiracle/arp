@@ -1,9 +1,9 @@
 """MCP server that lets a Claude agent run the research loop on the platform: propose, quote, approve, run, judge.
 
-  .venv/bin/python -m mimicplat.mcp_server        # stdio; registered for Claude Code in .mcp.json
+  .venv/bin/python -m arp.plat.mcp_server        # stdio; registered for Claude Code in .mcp.json
 
 The agent can quote and request spend, but it cannot grant it: a person approves with
-`python -m mimicplat.cli approve <id>`, and `submit` launches only the exact spec that was approved, under the
+`python -m arp.plat.cli approve <id>`, and `submit` launches only the exact spec that was approved, under the
 approved cap. The supervisor in the Modal job enforces the cap, stalls and NaN stops whatever the agent does.
 """
 
@@ -15,12 +15,12 @@ from dataclasses import asdict
 
 from mcp.server.fastmcp import FastMCP
 
-from mimicplat import approvals
-from mimicplat.cli import P, _history, _list, _read_json, _read_many, _spawn_train, _write_json
-from mimicplat.estimate import quote as make_quote
-from mimicplat.spec import Spec
+from arp.plat import approvals
+from arp.plat.cli import P, _history, _list, _read_json, _read_many, _spawn_train, _write_json
+from arp.plat.estimate import quote as make_quote
+from arp.plat.spec import Spec
 
-mcp = FastMCP("mimicplat", instructions=(
+mcp = FastMCP("arp", instructions=(
   "Experiment platform on cloud GPUs. You work in the project's repository: change code, write scripts, check them on "
   "CPU, then run anything with run_command (a frozen snapshot of the repo, a hard dollar cap, optional stop rules on "
   "metrics the script reports with arp.log). Runs under the project's auto-approve limit start at once; others wait "
@@ -60,7 +60,7 @@ def request_approval(spec: dict, reason: str, keep_if: str) -> dict:
     return dict(error="the quote says this will not fit in GPU memory; change the GPU, GPU count or model", quote=asdict(q))
   rec = approvals.request(s.to_json(), asdict(q), reason, keep_if)
   return dict(approval_id=rec["id"], state=rec["state"], cap_usd=rec["cap_usd"], quote=rec["quote"],
-              ask_the_user=f"Approve up to ${rec['cap_usd']} with: python -m mimicplat.cli approve {rec['id']}")
+              ask_the_user=f"Approve up to ${rec['cap_usd']} with: python -m arp.plat.cli approve {rec['id']}")
 
 
 @mcp.tool()
@@ -75,7 +75,7 @@ def run_command(command: str, cap_usd: float, reason: str, keep_if: str, project
   on the user's board to approve or reject, and returns the approval id. This call IS how you propose a run: make it
   rather than describing the run and asking for permission."""
   import os
-  from mimicplat import commands
+  from arp.plat import commands
   project = project or os.environ.get("ARP_PROJECT", "")
   if not project:
     return dict(error="give the project name")
@@ -90,7 +90,7 @@ def run_command(command: str, cap_usd: float, reason: str, keep_if: str, project
 def list_evals(project: str = "") -> dict:
   """The project's registered evals (the fixed tests that decide what is kept), pending changes, and all scores so far."""
   import os
-  from mimicplat import evals
+  from arp.plat import evals
   project = project or os.environ.get("ARP_PROJECT", "")
   return dict(evals=evals.registry(project), pending=evals.pending(project), results=evals.results(project))
 
@@ -99,7 +99,7 @@ def list_evals(project: str = "") -> dict:
 def run_eval(name: str, target_run: str, project: str = "") -> dict:
   """Score a finished run with a registered eval. The eval runs its own frozen code against the run's outputs."""
   import os
-  from mimicplat import evals
+  from arp.plat import evals
   try:
     return evals.run(project or os.environ.get("ARP_PROJECT", ""), name, target_run)
   except (KeyError, ValueError) as e:
@@ -112,7 +112,7 @@ def propose_eval(name: str, command: str, metric: str, higher_is_better: bool, r
   """Propose a new eval or a new version of one. The code in the repository is frozen now; a person must approve the
   change before it counts. The eval reads the target run's outputs from ARP_TARGET_OUT and reports `metric` with arp.log."""
   import os
-  from mimicplat import evals
+  from arp.plat import evals
   try:
     ch = evals.propose(project or os.environ.get("ARP_PROJECT", ""), name, command, metric, higher_is_better,
                        repo or os.environ.get("ARP_REPO", "."), cap_usd=cap_usd, image=image, gpu=gpu, reason=reason)
@@ -124,7 +124,7 @@ def propose_eval(name: str, command: str, metric: str, higher_is_better: bool, r
 @mcp.tool()
 def logs(run_id: str, lines: int = 80) -> str:
   """Last lines of a command run's output (stdout and stderr)."""
-  from mimicplat import commands
+  from arp.plat import commands
   return commands.logs(run_id, lines) or "no output yet"
 
 
@@ -151,7 +151,7 @@ def submit(approval_id: str) -> dict:
   if rec["state"] != "approved":
     return dict(error=f"approval {approval_id} is {rec['state']}; ask the user to approve it first")
   if rec.get("kind") == "command":
-    from mimicplat import commands
+    from arp.plat import commands
     return commands.launch(approval_id)
   s = Spec(**rec["spec"])
   run_id = f"{s.name}-{time.strftime('%m%d-%H%M%S')}"

@@ -16,10 +16,10 @@ class Spec:
   name: str
   data: str = "lafan1"            # clip folder under the volume's data/
   frac: float = 1.0               # share of that folder's files, drawn with a fixed seed
-  data_hours: float = 0.0         # motion hours (0: look up mimicplat.prices.DATA_HOURS)
+  data_hours: float = 0.0         # motion hours (0: look up arp.plat.prices.DATA_HOURS)
   preset: str = "blink_bigwm"     # supermimic.train.PRESETS
   model: str = "small"            # key of MODELS
-  gpu: str = "H100"               # key of mimicplat.prices.GPUS
+  gpu: str = "H100"               # key of arp.plat.prices.GPUS
   gpus: int = 1
   envs_per_gpu: int = 4096
   iterations: int = 1000

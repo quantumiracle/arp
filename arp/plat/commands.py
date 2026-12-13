@@ -12,9 +12,9 @@ import time
 
 import modal
 
-from mimicplat import approvals, snapshot
-from mimicplat.cli import APP, P, _vol, _write_json
-from mimicplat.prices import GPUS, run_rate
+from arp.plat import approvals, snapshot
+from arp.plat.cli import APP, P, _vol, _write_json
+from arp.plat.prices import GPUS, run_rate
 
 IMAGES = ("base", "supermimic")
 

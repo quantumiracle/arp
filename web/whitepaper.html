@@ -1,8 +1,9 @@
-<title>How ARP Runs a Project</title>
+<title>ARP Whitepaper</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* An explainer, not a screen: what happens between asking the agent for an experiment and reading its score,
-   and which of those steps a person has to be present for. Same tokens as the workspace page. */
+/* The whitepaper: what ARP is, what happens between asking the agent for an experiment and reading its score,
+   which of those steps a person has to be present for, what has actually run, and what is still missing.
+   Same tokens as the workspace page. */
 :root {
   --paper: #eef1f4; --panel: #ffffff; --ink: #121a24; --muted: #566273; --rule: #d5dbe2; --soft: #e6eaef;
   --accent: #2447c9; --accent-wash: #e3e9fb; --pass: #17804f; --pass-wash: #e2f3ea;
@@ -55,13 +56,38 @@ svg .ttl { font-size: 14px; font-weight: 700; }
 </style>
 
 <main>
-<p class="lede">ARP · how a project actually runs</p>
+<p class="lede">ARP · auto research platform · working paper, December 2026</p>
 <h1>The agent does the work. You keep the money and the judgement.</h1>
 <p>Everything below exists to make that split real rather than polite. The agent can read, write, commit and
 propose for as long as it likes without asking anyone. The moment something would <em>spend</em>, the request
 leaves the agent's hands: it lands on your board with a hard dollar cap, the exact code frozen, and the rule that
 would make the result worth keeping. Nothing starts on the agent's say-so unless you set a limit that says it may.</p>
 
+<div class="box">
+<p><strong>In one paragraph.</strong> ARP is an experiment platform on Modal for research an agent can carry out
+on its own: it proposes a run, the platform freezes the code, quotes it, and either starts it under a limit you
+set or puts it on your board; a supervisor kills it on the cap, a stall, a non-finite metric or a rule it was
+given; a frozen eval, not a training curve, decides whether the result counts; and when the run ends the agent is
+woken with the outcome, so the loop continues without anyone watching the clock. A prototype: it has driven real
+GPU jobs and a real agent, and the section on what is missing is as long as the one on what works.</p>
+</div>
+
+<h2>The problem it is built for</h2>
+<p>An agent that can write training code is now ordinary. An agent you would leave alone with a GPU budget is not.
+The gap is not intelligence, it is accountability: a research loop that spends money has to answer four questions
+at every step, and a chat transcript answers none of them.</p>
+<ul>
+<li><strong>What exactly is about to run?</strong> Not "the training script" — the bytes, at a commit, with the
+arguments, on hardware at a price.</li>
+<li><strong>What is the most it can cost?</strong> Before it starts, as a number someone agreed to.</li>
+<li><strong>When should it be killed?</strong> Decided in advance, by rules that fire without a person watching.</li>
+<li><strong>What would make the result worth keeping?</strong> Written down before the result exists, so the
+answer cannot be fitted to it afterwards.</li>
+</ul>
+<p>ARP makes those four the only way to start work. They are the fields of a single tool call, and the agent
+cannot spend without filling them in.</p>
+
+<h2>The loop</h2>
 <figure>
 <svg viewBox="0 0 880 600" role="img" aria-label="The loop: you message the agent, the agent proposes a run, the policy sends it either to your board or straight to the machines, a supervisor runs it under a cap, and the result wakes the next agent turn.">
   <defs>
@@ -229,20 +255,87 @@ wall. Closing it means running the agent without those credentials and giving it
 the next real piece of work on this platform.</p>
 </div>
 
+<h2>Six decisions, and what each one costs</h2>
+<p>Every rule above was a choice with a downside. The downsides are the interesting part.</p>
+
+<h3>The budget is charged when a run is approved, not when it spends</h3>
+<p>Approving a $5 cap removes $5 from today's budget immediately, even if the run ends up costing twelve cents.
+A budget that counted real spend could be emptied by ten runs approved in the same minute, because none of them
+has spent anything yet. The cost: a day of cheap runs looks far more expensive than it was, and the budget has to
+be set against caps rather than bills.</p>
+
+<h3>The code is frozen when approval is asked for, not when the run starts</h3>
+<p>The repository is tarred at proposal time, uncommitted diff included, and the run unpacks that tarball. So an
+approval covers bytes, not a branch, and an agent cannot edit the script between your click and the launch. The
+cost: a run does not pick up a fix you make while it waits on the board — you reject it and let the agent
+propose again.</p>
+
+<h3>Evals are frozen too, per proposal</h3>
+<p>Scoring executes the copy of the eval that existed when that eval version was approved. Otherwise the thing
+being optimised could quietly rewrite the thing doing the judging, and old scores would stop being comparable.
+The cost: fixing a buggy eval means a new version, and scores from the old one stay on the board, labelled.</p>
+
+<h3>One agent turn at a time per project</h3>
+<p>A turn edits the project's checkout, so two would work from a half-finished tree and commit over each other.
+Messages that arrive during a turn queue up and the running turn drains them. The cost: you cannot interrupt with
+a correction and have it apply immediately — you stop the turn, which also drops the queue, or you wait.</p>
+
+<h3>The agent runs in a Modal function container, not a sandbox</h3>
+<p>Function containers already carry the credentials the platform tools need, which made the agent loop cheap to
+build and free to idle. The cost is the gap described above: those same credentials are inside the container the
+agent writes code in. A sandbox with no credentials and an authenticated API is the fix, and it is not built.</p>
+
+<h3>The workspace shell is one container per command</h3>
+<p>No session to keep alive, no idle burn, and the volume is the state. The cost: no streaming output, so a
+command that takes three minutes prints nothing until it ends, and background jobs and exported variables do not
+survive. Experiments belong in <code>run_command</code>, which has a cap and a supervisor, not in the shell.</p>
+
+<h2>What has actually run</h2>
+<p>Everything in this section is in the run registry; the costs are what the supervisor billed, not estimates.</p>
+<table>
+  <tr><th>What was tested</th><th>Result</th></tr>
+  <tr><td>Hard cap on a GPU job</td><td>Killed at <strong>$1.02</strong> against a $1.00 cap after 700 iterations</td></tr>
+  <tr><td>Quote against reality</td><td>A calibrated A100 run quoted $0.81, billed <strong>$1.11</strong> — the quote is a guide, the cap is the guarantee</td></tr>
+  <tr><td>Non-finite guard</td><td>Killed at step 14 on a NaN loss, without a rule being given</td></tr>
+  <tr><td>Metric rule</td><td>Killed at step 14 on <code>critic_loss &gt; 1000</code></td></tr>
+  <tr><td>Zero cap</td><td>Refused at request time; a run with no cap cannot exist</td></tr>
+  <tr><td>Eval scoring</td><td>A finished run scored 1.0 and marked best; a diverged run scored 0.0, both on the eval's frozen code</td></tr>
+  <tr><td>Agent self-approval</td><td>Refused at the store, at the CLI and by having no tool — tested from inside a real agent turn</td></tr>
+  <tr><td>Real agent turns</td><td>Claude working in the workspace over several turns, resuming its session, $0.03–$0.75 a turn; one turn's proposal is on the board as this is written</td></tr>
+  <tr><td>Turn control</td><td>A second message queued behind a running turn; a Stop asked for at 13.8 s released the project at 22.8 s</td></tr>
+</table>
+<p class="note">What has <em>not</em> been done: a full robot post-training run end to end on the platform. The
+workload it was built for — humanoid motion tracking — has so far been trained beside it, not through it.</p>
+
+<h2>What is missing</h2>
+<ul>
+<li><strong>The credential gap.</strong> The agent's container holds the platform's own Modal credentials. Until
+the agent runs without them and reaches the platform through an authenticated API, the spending limits are a
+speed bump.</li>
+<li><strong>Cost while a turn is in flight.</strong> The Agent SDK reports a turn's cost only in its result, so
+the page shows elapsed time, tool calls and the cap, and the dollars appear when the turn ends.</li>
+<li><strong>Sign-in.</strong> The pages are a prototype: there is no real authentication, and the web API trusts
+whoever can reach it on localhost.</li>
+<li><strong>Storage pressure.</strong> The run volume is near its file-count limit; runs should write few, large
+files, and old run folders need pruning.</li>
+<li><strong>One workload.</strong> Prices, images and the calibration path are tuned for one kind of job. The
+platform is generic in shape, not yet in evidence.</li>
+</ul>
+
 <hr>
 <h2>Where each piece lives</h2>
 <table>
   <tr><th>File</th><th>Does</th></tr>
-  <tr><td><code>mimicplat/commands.py</code></td><td>Freeze the code, quote it, ask for approval, launch what was approved</td></tr>
-  <tr><td><code>mimicplat/approvals.py</code></td><td>The policy gate, the ledger, approve and reject, one-time use of a grant</td></tr>
-  <tr><td><code>mimicplat/modal_plat.py</code></td><td>The machines and the supervisor: the five stop reasons, status, waking the agent</td></tr>
-  <tr><td><code>mimicplat/agent_app.py</code></td><td>One agent turn, the workspace, the workspace shell</td></tr>
-  <tr><td><code>mimicplat/turns.py</code></td><td>One turn at a time: the claim, the queue, the stop</td></tr>
-  <tr><td><code>mimicplat/evals.py</code></td><td>Named evals, frozen per proposal, scored against a run's outputs</td></tr>
-  <tr><td><code>mimicplat/mcp_server.py</code></td><td>The platform tools the agent is given</td></tr>
+  <tr><td><code>arp/plat/commands.py</code></td><td>Freeze the code, quote it, ask for approval, launch what was approved</td></tr>
+  <tr><td><code>arp/plat/approvals.py</code></td><td>The policy gate, the ledger, approve and reject, one-time use of a grant</td></tr>
+  <tr><td><code>arp/plat/modal_plat.py</code></td><td>The machines and the supervisor: the five stop reasons, status, waking the agent</td></tr>
+  <tr><td><code>arp/plat/agent_app.py</code></td><td>One agent turn, the workspace, the workspace shell</td></tr>
+  <tr><td><code>arp/plat/turns.py</code></td><td>One turn at a time: the claim, the queue, the stop</td></tr>
+  <tr><td><code>arp/plat/evals.py</code></td><td>Named evals, frozen per proposal, scored against a run's outputs</td></tr>
+  <tr><td><code>arp/plat/mcp_server.py</code></td><td>The platform tools the agent is given</td></tr>
   <tr><td><code>web/app.html</code>, <code>web/api.py</code></td><td>The project page: board, lineage, run detail, agent, shell</td></tr>
 </table>
-<p class="note">Prototype. The Python package and the Modal resources still carry the old working name
-<code>mimicplat</code>; renaming them would abandon the stores that hold approvals, the policy, the ledger and the
-eval registry.</p>
+<p class="note">Prototype. The code lives under <code>arp/</code>; the apps and Dicts on Modal still carry the
+old working name <code>mimicplat</code>, because renaming them would abandon the deployment and the stores that
+hold approvals, the policy, the ledger and the eval registry.</p>
 </main>

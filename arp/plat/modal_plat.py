@@ -1,4 +1,4 @@
-"""The platform's Modal app (deploy once: `modal deploy mimicplat/modal_plat.py`; idle costs nothing).
+"""The platform's Modal app (deploy once: `modal deploy arp/plat/modal_plat.py`; idle costs nothing).
 
 run_job trains one experiment under a supervisor that runs in the same cloud container as the training processes:
 every 30 s it bills the elapsed GPU time, reads the training log, writes status to the volume, and stops the run on a
@@ -20,7 +20,8 @@ import modal
 # The robot workload (trainer, tracker eval, container image) lives in the supermimic-repro checkout next to this repo.
 # Inside the container these packages are already mounted next to this file, so the path is only needed locally.
 _here = Path(__file__).resolve()
-WORKLOAD_REPO = os.environ.get("SUPERMIMIC_REPO", str(_here.parents[2] / "supermimic-repro") if len(_here.parents) > 2 else "")
+WORKLOAD_REPO = os.environ.get("SUPERMIMIC_REPO", "") or next(  # found by searching upwards, so moving this file is safe
+  (str(p / "supermimic-repro") for p in _here.parents if (p / "supermimic-repro").is_dir()), "")
 if WORKLOAD_REPO and os.path.isdir(WORKLOAD_REPO):
   sys.path.insert(0, WORKLOAD_REPO)
 
@@ -28,12 +29,12 @@ from video2g1.modal_video import image as base_image  # noqa: E402
 
 ROOT = "/vol"
 P = f"{ROOT}/platform"
-image = base_image.add_local_python_source("mimicplat", "arp")
+image = base_image.add_local_python_source("arp")
 # Images a command run can use. "supermimic" is the robot workload's image; "base" is plain Python for anything else.
 IMAGES = {
   "supermimic": image,
   "base": modal.Image.debian_slim(python_version="3.12").apt_install("git").pip_install("numpy")
-          .add_local_python_source("mimicplat", "arp", "video2g1"),  # video2g1 only because this module imports it
+          .add_local_python_source("arp", "video2g1"),  # video2g1 only because this module imports it
 }
 vol = modal.Volume.from_name("supermimic-vol", create_if_missing=True)
 control = modal.Dict.from_name("mimicplat-control", create_if_missing=True)  # run id -> "stop" (the volume cannot reload
@@ -75,9 +76,9 @@ def run_job(spec_json: str, run_id: str, mode: str = "train", budget_usd: float 
 
   import torch.multiprocessing as mp
 
-  from mimicplat.estimate import from_calibration
-  from mimicplat.prices import gpu_rate
-  from mimicplat.spec import Spec
+  from arp.plat.estimate import from_calibration
+  from arp.plat.prices import gpu_rate
+  from arp.plat.spec import Spec
   from supermimic.train import PRESETS, TrainCfg, train_ddp
 
   t0 = time.time()
@@ -188,7 +189,7 @@ def eval_job(run_id: str, ckpt: str, data: str):
 # ---------------------------------------------------------------------------------------------------------------
 # Command runs: any command on a frozen code snapshot, under the same supervisor rules as training jobs.
 #
-# Code: projects/<project>/snapshots/<run_id>.tar.gz (made by mimicplat.snapshot). Output: runs/<run_id>/ with
+# Code: projects/<project>/snapshots/<run_id>.tar.gz (made by arp.plat.snapshot). Output: runs/<run_id>/ with
 # stdout.log, metrics.jsonl (rows from arp.log) and out/ (ARP_OUT). Status: platform/status/<run_id>.json.
 
 def _finite(v) -> bool:

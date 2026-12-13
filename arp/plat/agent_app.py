@@ -2,16 +2,16 @@
 
   modal secret create arp-anthropic ANTHROPIC_API_KEY=...   # once, by the account owner, or for personal use with a
                                                              # Claude subscription: CLAUDE_CODE_OAUTH_TOKEN=... (claude setup-token)
-  ARP_WITH_KEY=1 modal deploy mimicplat/agent_app.py
-  python -m mimicplat.cli workspace init --project P --repo .   # copy the repository into the workspace
-  python -m mimicplat.cli ask --project P "find out why the last run diverged"
+  ARP_WITH_KEY=1 modal deploy arp/plat/agent_app.py
+  python -m arp.plat.cli workspace init --project P --repo .   # copy the repository into the workspace
+  python -m arp.plat.cli ask --project P "find out why the last run diverged"
 
 Each call of agent_turn is one turn: the agent reads the message, works in /ws/<project>/repo with the usual coding
 tools and the platform tools (run_command, status, logs, ...), and stops. The conversation resumes across turns
 (session state lives on the workspace volume). When a command run the agent started ends, the supervisor calls
 agent_turn with what happened, so the agent picks up the result without anyone polling.
 
-One turn at a time per project (mimicplat/turns.py): a turn edits the workspace checkout and spends money, so a
+One turn at a time per project (arp/plat/turns.py): a turn edits the workspace checkout and spends money, so a
 second one would work from a half-finished tree. Messages that arrive while a turn runs are queued and the turn
 drains them when it ends. The person can stop a running turn from the page; it stops between steps, and stopping
 drops whatever was queued behind it.
@@ -31,7 +31,7 @@ import os
 
 import modal
 
-from mimicplat import turns
+from arp.plat import turns
 
 WS = "/ws"
 ws_vol = modal.Volume.from_name("arp-workspaces", create_if_missing=True)
@@ -39,8 +39,8 @@ image = (modal.Image.debian_slim(python_version="3.12").apt_install("git")
          .pip_install("claude-agent-sdk", "mcp>=1.2,<2", "modal==1.2.6", "numpy")
          .env({"ARP_ROLE": "agent", "ARP_WITH_KEY": os.environ.get("ARP_WITH_KEY", "0")})  # baked in, so the container
          # sees the same value at import and declares the same secrets as the deploy did
-         .add_local_python_source("mimicplat", "arp"))
-app = modal.App("mimicplat-agent", image=image)
+         .add_local_python_source("arp"))
+app = modal.App("mimicplat-agent", image=image)  # the Modal app keeps its old name: renaming it would orphan the deployment
 
 
 def _secrets():
@@ -89,7 +89,7 @@ async def agent_turn(project: str, message: str, source: str = "user", max_budge
   if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")):
     msg = ("no Anthropic credential: the account owner runs `modal secret create arp-anthropic ANTHROPIC_API_KEY=...` "
            "(or CLAUDE_CODE_OAUTH_TOKEN=... from `claude setup-token`) "
-           "and redeploys with `ARP_WITH_KEY=1 modal deploy mimicplat/agent_app.py`")
+           "and redeploys with `ARP_WITH_KEY=1 modal deploy arp/plat/agent_app.py`")
     if os.path.isdir(f"{WS}/{project}"):
       _log(project, {"role": source, "text": message})
       _log(project, {"role": "error", "text": msg})
@@ -99,7 +99,7 @@ async def agent_turn(project: str, message: str, source: str = "user", max_budge
   root = f"{WS}/{project}"
   repo, sid_file = f"{root}/repo", f"{root}/agent/session.txt"
   if not os.path.isdir(repo):
-    return {"error": f"no workspace for {project}; run `mimicplat.cli workspace init` first"}
+    return {"error": f"no workspace for {project}; run `arp.plat.cli workspace init` first"}
   if turns.claim(project, source, message, max_budget_usd) is None:  # another turn holds the project
     n = turns.enqueue(project, source, message)
     _log(project, {"role": "event", "text": f"queued behind the running turn ({n} waiting)"})
@@ -109,10 +109,10 @@ async def agent_turn(project: str, message: str, source: str = "user", max_budge
   options = ClaudeAgentOptions(
     cwd=repo,
     system_prompt={"type": "preset", "preset": "claude_code", "append": RULES.format(project=project)},
-    mcp_servers={"mimicplat": {"command": "python", "args": ["-m", "mimicplat.mcp_server"], "env": {"ARP_ROLE": "agent", "ARP_PROJECT": project, "ARP_REPO": repo}}},
-    allowed_tools=["Read", "Glob", "Grep", "Edit", "Write", "Bash", "WebSearch", "WebFetch", "mcp__mimicplat__*"],
-    disallowed_tools=["Bash(*mimicplat.cli approve*)", "Bash(*mimicplat.cli policy*)", "Bash(modal *)", "Bash(*/modal *)",
-                      "mcp__mimicplat__request_approval"],
+    mcp_servers={"arp": {"command": "python", "args": ["-m", "arp.plat.mcp_server"], "env": {"ARP_ROLE": "agent", "ARP_PROJECT": project, "ARP_REPO": repo}}},
+    allowed_tools=["Read", "Glob", "Grep", "Edit", "Write", "Bash", "WebSearch", "WebFetch", "mcp__arp__*"],
+    disallowed_tools=["Bash(*arp.plat.cli approve*)", "Bash(*arp.plat.cli policy*)", "Bash(modal *)", "Bash(*/modal *)",
+                      "mcp__arp__request_approval"],
     permission_mode="dontAsk",
     setting_sources=[],
     resume=resume,
@@ -136,7 +136,7 @@ async def agent_turn(project: str, message: str, source: str = "user", max_budge
             final, prog["note"] = b.text, "writing"
           elif isinstance(b, ToolUseBlock):
             _log(project, {"role": "tool", "name": b.name, "input": {k: str(v)[:300] for k, v in (b.input or {}).items()}})
-            prog.update(tools=prog["tools"] + 1, note=b.name.replace("mcp__mimicplat__", ""))
+            prog.update(tools=prog["tools"] + 1, note=b.name.replace("mcp__arp__", ""))
       elif isinstance(m, ResultMessage):
         sid, cost, subtype = m.session_id, m.total_cost_usd, m.subtype
 

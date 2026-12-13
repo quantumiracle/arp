@@ -549,7 +549,7 @@ function renderBoard() {
     t.appendChild(body); box.appendChild(t); b3.appendChild(box);
   }
   const sc = scoreControl(); if (sc) b3.appendChild(sc);
-  b3.appendChild(el('p', 'note', names.length ? 'Runs are judged by the registered evals, run on their frozen code. The best score per eval is green; scores from an older eval version are labelled.' : 'Register an eval with `mimicplat.cli evals add`, or ask the agent to propose one; you approve it here.'));
+  b3.appendChild(el('p', 'note', names.length ? 'Runs are judged by the registered evals, run on their frozen code. The best score per eval is green; scores from an older eval version are labelled.' : 'Register an eval with `arp.plat.cli evals add`, or ask the agent to propose one; you approve it here.'));
   mid.appendChild(b3);
 }
 
@@ -662,7 +662,7 @@ function renderRun() {
 function renderChanges() {
   const mid = $('mid'); mid.textContent = ''; const ws = data.workspace;
   const back = el('button', 'btn ghost back', 'Back to board'); back.type = 'button'; back.addEventListener('click', toBoard); mid.appendChild(back);
-  if (!ws.exists) { mid.appendChild(el('div', 'empty', `No agent workspace yet. Create it with \`mimicplat.cli workspace init --project ${name} --repo .\``)); return; }
+  if (!ws.exists) { mid.appendChild(el('div', 'empty', `No agent workspace yet. Create it with \`arp.plat.cli workspace init --project ${name} --repo .\``)); return; }
   const b1 = block('Uncommitted changes');
   if (ws.diff) { const pre = el('pre', 'diff'); for (const line of ws.diff.split('\n')) pre.appendChild(el('span', line.startsWith('+') && !line.startsWith('+++') ? 'a' : line.startsWith('-') && !line.startsWith('---') ? 'd' : line.startsWith('@@') ? 'h' : '', line + '\n')); b1.appendChild(pre); }
   else b1.appendChild(el('div', 'empty', 'No uncommitted changes.'));
@@ -704,7 +704,7 @@ function renderAgent() {
   const ws = data.workspace, feed = $('feed');
   const stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
   feed.textContent = '';
-  if (!ws.exists) { feed.appendChild(el('p', 'note', 'No workspace yet, so the agent has nowhere to work. Create one with `mimicplat.cli workspace init`.')); $('send').disabled = true; return; }
+  if (!ws.exists) { feed.appendChild(el('p', 'note', 'No workspace yet, so the agent has nowhere to work. Create one with `arp.plat.cli workspace init`.')); $('send').disabled = true; return; }
   $('send').disabled = false;
   const rows = ws.transcript || [];
   const last = rows[rows.length - 1];
@@ -721,7 +721,7 @@ function renderAgent() {
   for (const r of rows.slice(-120)) {
     if (r.role === 'tool' || r.role === 'result' || r.role === 'event') {
       const a = el('div', 'act ' + r.role);
-      const text = r.role === 'tool' ? `${r.name.replace('mcp__mimicplat__', '')}  ${Object.values(r.input || {}).join(' ').slice(0, 160)}` : r.role === 'result' ? `Turn ended${r.subtype && r.subtype !== 'success' ? ' (' + r.subtype + ')' : ''}${r.cost_usd != null ? ', agent cost ' + usd(r.cost_usd) : ''}` : r.text;
+      const text = r.role === 'tool' ? `${r.name.replace('mcp__arp__', '')}  ${Object.values(r.input || {}).join(' ').slice(0, 160)}` : r.role === 'result' ? `Turn ended${r.subtype && r.subtype !== 'success' ? ' (' + r.subtype + ')' : ''}${r.cost_usd != null ? ', agent cost ' + usd(r.cost_usd) : ''}` : r.text;
       a.append(el('span', 'dot ' + (r.role === 'tool' ? 'run' : r.role === 'event' ? 'wait' : 'idle')), el('span', r.role === 'tool' ? 'mono' : '', text)); feed.appendChild(a); continue;
     }
     const m = el('div', 'msg' + (r.role === 'user' ? ' me' : '') + (r.role === 'error' ? ' error' : ''));

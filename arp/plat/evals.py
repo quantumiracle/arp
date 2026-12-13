@@ -19,8 +19,8 @@ import time
 
 import modal
 
-from mimicplat import snapshot
-from mimicplat.cli import _vol
+from arp.plat import snapshot
+from arp.plat.cli import _vol
 
 EVALS, CHANGES = "mimicplat-evals", "mimicplat-eval-changes"
 
@@ -90,7 +90,7 @@ def decide(change_id: str, approve: bool, by: str = "cli") -> dict:
 
 def run(project: str, name: str, target_run: str, reason: str = "") -> dict:
   """Score target_run with the registered eval: a command run on the eval's frozen code, under the approval policy."""
-  from mimicplat import commands
+  from arp.plat import commands
   ev = registry(project).get(name)
   if not ev:
     raise KeyError(f"no eval {name} in {project}; registered: {sorted(registry(project))}")
@@ -104,7 +104,7 @@ def run(project: str, name: str, target_run: str, reason: str = "") -> dict:
 def results(project: str) -> dict:
   """Scores of every eval run in the project: {target_run: {eval_name: {score, version, run_id, state}}}, plus the best
   target per eval (by the eval's direction, among finished runs that reported the metric)."""
-  from mimicplat.cli import P, _list, _read_many
+  from arp.plat.cli import P, _list, _read_many
   ids = sorted(p.split("/")[-1][:-5] for p in _list(f"{P}/registry") if p.split("/")[-1].startswith(project + "-"))
   regs = [r for r in _read_many([f"{P}/registry/{i}.json" for i in ids]) if r and r.get("eval") and r.get("project") == project]
   sts = _read_many([f"{P}/status/{r['run_id']}.json" for r in regs])

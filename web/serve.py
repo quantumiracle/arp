@@ -4,7 +4,7 @@
   /home       researcher home: today's research feed, projects, start an experiment
   /app        project workspace
   /about      public product page
-  /flow       how a project runs: the management loop, explained
+  /whitepaper what ARP is and how a project runs, with what it has actually run
   /api/feed   today's feed as JSON (web/feed.py, cached 30 min)
   /p          live project page (real runs, approvals, agent workspace); data from /api/* in web/api.py
               Live data needs modal: run this server with the ARP virtualenv, `.venv/bin/python web/serve.py`.
@@ -25,16 +25,16 @@ import sys
 
 WEB = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(WEB))
-sys.path.insert(0, str(WEB.parent))  # the mimicplat package, for live data
+sys.path.insert(0, str(WEB.parent))  # the arp package, for live data
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8800
 ROUTES = {"": "login.html", "login": "login.html", "home": "home.html", "app": "app.html", "demo": "workspace.html",
-          "about": "landing.html", "flow": "flow.html"}
-REDIRECTS = {"p": "/app"}  # the old live project page; /app is now the live workspace
+          "about": "landing.html", "whitepaper": "whitepaper.html"}
+REDIRECTS = {"p": "/app", "flow": "/whitepaper"}  # the old live project page and the first name of the whitepaper
 PAGES = [
   ("app.html", "Workspace (live)", "Daily project screen on live platform data: lineage, approvals, results by eval, run metrics, the real agent.", "local only"),
   ("workspace.html", "Workspace (example)", "The same screen with figures from the PinTracker runs, shown when no live project exists.",
    "https://claude.ai/artifact/ChByxyYo4R8HCXDB9fYPuq"),
-  ("flow.html", "How a project runs", "The management loop end to end: who proposes, who approves, what the supervisor kills, what an eval decides.",
+  ("whitepaper.html", "Whitepaper", "What ARP is, the loop end to end, the design decisions and what they cost, what has actually run, and what is missing.",
    "https://claude.ai/artifact/DWWnDkN5GhJz9xYyjJKa8i"),
   ("landing.html", "Landing page", "Public page: what the platform does, receipts from real runs, the cost estimator and quote requests.",
    "https://claude.ai/artifact/ALGeTP82SjddtvvWkjPB4M"),
