@@ -614,7 +614,7 @@ function setupBlock() {
 // Proposing a run from the page. The code frozen is the project's workspace on the platform, so this works for a
 // project cloned from a git URL, with no copy on this machine. It proposes; the policy decides whether it starts
 // now or waits on the board, exactly as it does for the agent.
-let runFormOpen = false;
+let runFormOpen = false, runParent = '';
 function newRunBlock() {
   const b = block('New run', [(() => {
     const t = el('button', 'btn ghost', runFormOpen ? 'Close' : 'Propose a run'); t.type = 'button';
@@ -637,6 +637,7 @@ function newRunBlock() {
     w.appendChild(s); if (hint) w.appendChild(el('span', 'note', hint)); return w;
   };
   const o = data.options || { images: ['base'], gpus: [] };
+  const preset = runParent; runParent = '';
   f.append(
     field('Command', 'nrCmd', 'python eval/run.py --bench libero', '', 'Run in the workspace checkout, with arp.log available for metrics.'),
     pick('Image', 'nrImage', o.images.map((i) => [i, i]), 'base is Python and numpy; torch adds CUDA and torch; the run installs the rest.'),
@@ -644,7 +645,10 @@ function newRunBlock() {
     field('Cap', 'nrCap', '0.05', '0.05', 'Hard limit in dollars. The run is killed when it reaches this.'),
     field('Why', 'nrReason', 'what this run is for', '', ''),
     field('Keep it if', 'nrKeep', 'the result that would make it worth keeping', '', 'Written before the result exists, so it cannot be fitted to it.'),
-    field('Stop rule', 'nrRule', 'loss > 2.0 (optional)', '', 'One metric, an operator and a number: the run is killed when it is true.'));
+    field('Stop rule', 'nrRule', 'loss > 2.0 (optional)', '', 'One metric, an operator and a number: the run is killed when it is true.'),
+    pick('Builds on', 'nrFrom', [['', 'Nothing — a new line of work']].concat(
+      data.runs.filter((r) => !r.eval).slice(0, 30).map((r) => [r.run_id, short(label(r), 56) + ' · ' + (r.state || '')])),
+      'The run whose result led to this one. It is what makes the experiments on the left a tree rather than a list.'));
   const act = el('div', 'actions');
   const go = el('button', 'btn primary', 'Propose'); go.type = 'submit';
   const err = el('p', 'err');
@@ -659,13 +663,14 @@ function newRunBlock() {
       const r = await api('/api/new-run', {
         project: name, command: $('nrCmd').value, cap_usd: Number($('nrCap').value || 0),
         reason: $('nrReason').value, keep_if: $('nrKeep').value, image: $('nrImage').value, gpu: $('nrGpu').value,
-        rules: m ? [{ metric: m[1], op: m[2], value: Number(m[3]) }] : [] });
+        rules: m ? [{ metric: m[1], op: m[2], value: Number(m[3]) }] : [], derives_from: $('nrFrom').value });
       runFormOpen = false;
       toast(r.state === 'approved' ? `Started ${r.run_id}` : `On your board: ${r.approval_id}`);
       load();
     } catch (e2) { err.textContent = e2.message; go.disabled = false; go.textContent = 'Propose'; }
   });
   b.appendChild(f);
+  if (preset) setTimeout(() => { const s = $('nrFrom'); if (s) s.value = preset; }, 0);
   return b;
 }
 function renderBoard() {
@@ -812,7 +817,10 @@ function renderRun() {
   api('/api/logs?run=' + encodeURIComponent(r.run_id)).then((j) => { pre.textContent = j.text || 'No output yet.'; pre.scrollTop = pre.scrollHeight; }).catch((e) => { pre.textContent = e.message; });
   const a = el('div', 'actions');
   if (ACTIVE.has(r.state)) a.appendChild(stopButton(r));
-  const askB = el('button', 'btn', 'Ask the agent about this run'); askB.type = 'button';
+  const nextB = el('button', 'btn', 'Propose a run that builds on this'); nextB.type = 'button';
+  nextB.addEventListener('click', () => { runParent = r.run_id; runFormOpen = true; toBoard(); $('mid').scrollTop = 0; });
+  a.appendChild(nextB);
+  const askB = el('button', 'btn ghost', 'Ask the agent about this run'); askB.type = 'button';
   askB.addEventListener('click', () => prefill(`Look at run ${r.run_id} (${short(label(r), 60)}): what should I learn from it, and what would you try next?`));
   a.appendChild(askB); mid.appendChild(a);
 }

@@ -9,7 +9,8 @@ POST /api/approve   {"id": ID, "approve": true|false}    the person's decision; 
 POST /api/ask       {"project": P, "message": text}      starts one agent turn, or queues it behind the running one
 POST /api/turn-stop {"project": P}                       asks the running agent turn to stop
 POST /api/new-project {"name": P, "repo_url": U, "ref": R, "auto_usd": A, "daily_usd": D}   budget + cloned workspace
-POST /api/new-run   {"project": P, "command": C, "cap_usd": N, "reason": R, "keep_if": K, "image": I, "gpu": G, "rules": [...]}
+POST /api/new-run   {"project": P, "command": C, "cap_usd": N, "reason": R, "keep_if": K, "image": I,
+                     "gpu": G, "rules": [...], "derives_from": RUN}
 POST /api/exec      {"project": P, "command": C, "cwd": D}  one shell command in the agent's workspace
 POST /api/eval-decide {"id": ID, "approve": true|false}  the person's decision on a proposed eval change
 POST /api/eval-run  {"project": P, "name": N, "target": RUN}
@@ -182,7 +183,7 @@ def new_project(name: str, repo_url: str, ref: str = "", auto_usd: float = 0.0, 
 
 
 def new_run(name: str, command: str, cap_usd: float, reason: str, keep_if: str, image: str = "base", gpu: str = "",
-            gpus: int = 1, rules: list | None = None) -> dict:
+            gpus: int = 1, rules: list | None = None, derives_from: str = "") -> dict:
   """Propose a run from the page, against the project's workspace on the platform.
 
   The code is frozen first, in the agent container where the checkout lives, and the request then carries that
@@ -202,7 +203,7 @@ def new_run(name: str, command: str, cap_usd: float, reason: str, keep_if: str, 
   _cache.clear()
   return commands.request(name, None, command, float(cap_usd), reason.strip(), keep_if.strip(), image=image,
                           gpu=gpu, gpus=int(gpus), rules=rules or [], snapshot_path=frozen["snapshot_path"],
-                          snapshot_info=frozen["snapshot"])
+                          snapshot_info=frozen["snapshot"], derives_from=derives_from)
 
 
 def turn_stop(name: str) -> dict:
