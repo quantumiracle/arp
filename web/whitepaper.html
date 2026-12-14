@@ -169,6 +169,17 @@ projects never share a budget, a workspace or an eval.</p>
   <tr><td>Evals</td><td>The fixed tests that decide which results count, with their history</td><td>Dict <code>mimicplat-evals</code></td></tr>
 </table>
 
+<h2>How a project starts</h2>
+<p>A name and a public git URL. The repository is cloned on the platform rather than on your machine, which is
+what reproducing someone else's paper actually needs, and the budget is set before the clone, so a project cannot
+exist without a limit. From then on the board says what the project still lacks — a workspace, a credential, a
+budget that allows anything, an eval, a first run — each with the one command that supplies it, instead of looking
+identical to a project that is merely idle.</p>
+<p>A run can then be proposed from the page itself: command, image, hardware, cap, why, the keep rule, an optional
+stop rule, and which run it builds on. The code frozen is the workspace copy on the platform, so this works for a
+repository that exists nowhere else, and it costs no agent turn to ask on your behalf. It proposes; the policy
+still decides whether it starts now or waits for you.</p>
+
 <h2>The loop, step by step</h2>
 
 <ol class="steps">
@@ -325,6 +336,7 @@ rebuilds what it can from a volume and marks every recovered fact with where it 
   <tr><td>Zero cap</td><td>Refused at request time; a run with no cap cannot exist</td></tr>
   <tr><td>Eval scoring</td><td>A finished run scored 1.0 and marked best; a diverged run scored 0.0, both on the eval's frozen code</td></tr>
   <tr><td>Agent self-approval</td><td>Refused at the store, at the CLI and by having no tool — tested from inside a real agent turn</td></tr>
+  <tr><td>Starting from a repository</td><td>A project created from a git URL on the platform: the PyRUA-Lean <code>Coder</code> branch cloned into its workspace, and its first run proposed from the page froze 146 files at that commit</td></tr>
   <tr><td>Real agent turns</td><td>Claude working in the workspace over several turns, resuming its session, $0.03–$0.75 a turn; one turn's proposal is on the board as this is written</td></tr>
   <tr><td>Turn control</td><td>A second message queued behind a running turn; a Stop asked for at 13.8 s released the project at 22.8 s</td></tr>
 </table>
