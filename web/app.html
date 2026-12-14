@@ -75,9 +75,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .node .score.best { color: var(--pass); font-weight: 700; }
 .linkish { border: 0; background: transparent; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; }
 .linkish:hover { text-decoration: underline; }
-.tree .d1 { padding-left: 14px; } .tree .d2 { padding-left: 28px; }
-.d1 .node, .d2 .node { position: relative; }
-.d1 .node::before, .d2 .node::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 50%; width: 7px; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); border-bottom-left-radius: 4px; }
+.tree .d1 { padding-left: 14px; } .tree .d2 { padding-left: 28px; } .tree .d3 { padding-left: 42px; } .tree .d4 { padding-left: 56px; }
+.d1 .node, .d2 .node, .d3 .node, .d4 .node { position: relative; }
+.d1 .node::before, .d2 .node::before, .d3 .node::before, .d4 .node::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 50%; width: 7px; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); border-bottom-left-radius: 4px; }
 .projects { display: flex; flex-direction: column; gap: 2px; }
 .projects button { text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
 .projects button[aria-current="true"] { font-weight: 700; }
@@ -489,13 +489,13 @@ function renderTree() {
   const main = data.runs.filter((r) => !r.eval);
   if (!main.length) { ul.appendChild(el('li', 'note', 'No runs yet. Ask the agent for the first experiment.')); return; }
   const node = (r, depth) => {
-    const li = el('li', 'd' + Math.min(depth, 2));
+    const li = el('li', 'd' + Math.min(depth, 4));
     const b = el('button', 'node'); b.type = 'button'; b.setAttribute('aria-current', String(view === 'run' && runId === r.run_id));
     const sc = ev && !r.eval ? score(r.run_id, ev) : null;
     const right = r.eval ? (r.metrics?.[r.eval.metric] != null ? String(r.metrics[r.eval.metric]) : '') : sc ? fmtScore(sc, ev) : '';
     b.append(el('span', 'dot ' + stateDot(r.state)), el('span', 't', r.eval ? `eval ${r.eval.name} v${r.eval.version}` : short(label(r), 40)),
       el('span', 'score' + (sc && isBest(r.run_id, ev) ? ' best' : ''), right),
-      el('span', 's', `${usd(r.cost_usd)}, ${(stateText[r.state] || r.state).toLowerCase()}, ${ago(r.created)}`));
+      el('span', 's', `${r.imported ? (r.data || 'imported') : usd(r.cost_usd)}, ${(stateText[r.state] || r.state).toLowerCase()}, ${ago(r.created)}`));
     b.title = r.derives_from ? `${r.command}\n\nBuilds on ${r.derives_from}: ${r.reason || ''}` : r.command;
     b.addEventListener('click', () => openRun(r.run_id));
     li.appendChild(b); ul.appendChild(li);
@@ -793,13 +793,14 @@ function renderRun() {
   head.append(left, el('span', 'pill ' + r.state, stateText[r.state] || r.state)); mid.appendChild(head);
   const ev = primary(), sc = ev && !r.eval ? score(r.run_id, ev) : null;
   const stats = el('div', 'stats');
-  for (const [v, l] of [[`${usd(r.cost_usd)}`, `billed, cap ${usd(r.cap_usd)}`], [String(r.step || 0), 'last step'],
+  for (const [v, l] of [[r.imported ? '—' : `${usd(r.cost_usd)}`, r.imported ? 'cost not recorded' : `billed, cap ${usd(r.cap_usd)}`], [String(r.step || 0), 'last step'],
     [r.eval ? (r.metrics?.[r.eval.metric] ?? '—') + '' : sc ? fmtScore(sc, ev) : '—', r.eval ? r.eval.metric : ev ? ev + (sc && isBest(r.run_id, ev) ? ', best' : '') : 'no eval yet'],
     [r.gpu + (r.gpus > 1 ? ' ×' + r.gpus : ''), 'hardware, image ' + (r.image || 'base')]]) { const d = el('div'); d.append(el('strong', '', v), el('span', '', l)); stats.appendChild(d); }
   mid.appendChild(stats);
   if (ACTIVE.has(r.state)) mid.appendChild(meter(r));
   const sec = el('section', 'block'); sec.appendChild(el('h2', '', 'What happened'));
-  const rows = [['Why', r.reason || 'not given'], ['Keep it if', r.keep_if || 'not given'], ['Ended', r.reason_end || (r.state === 'done' ? 'finished' : stateText[r.state] || r.state)],
+  const rows = [['Why', r.reason || 'not given'], ...(r.imported ? [['Data', r.data || 'not recorded']] : [[]]).filter((x) => x.length),
+    ['Keep it if', r.keep_if || (r.imported ? 'not recorded: this run predates the platform' : 'not given')], ['Ended', r.reason_end || (r.state === 'done' ? 'finished' : stateText[r.state] || r.state)],
     ['Code', (r.commit || 'no commit') + (r.dirty ? ' with uncommitted changes' : '')], ['Stop rules', (r.rules || []).map((x) => `${x.metric} ${x.op} ${x.value}`).join(', ') || 'cap, stall and non-finite checks only'],
     ['Approved by', r.approved_by || ''], ['Outputs', r.outputs.join(', ') || 'none'], ['Started', ago(r.created)]];
   if (r.eval) rows.unshift(['Scores', `${r.eval.target_run.replace(name + '-', '')} with ${r.eval.name} v${r.eval.version}`]);

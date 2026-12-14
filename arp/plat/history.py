@@ -150,6 +150,49 @@ def lineage(runs: dict) -> dict:
   return runs
 
 
+def launch_line(r: dict) -> str:
+  """What the run was most likely started with. The launch command itself was never recorded, so this is read
+  back from the configuration and the reports: it is shown as what it is, a reconstruction."""
+  c = r["config"]
+  fn = "train_multi_h200" if "H200" in r["gpu"] else ("train_multi" if c.get("gpus", 1) > 1 else "train")
+  args = f"--run-name {r['run']} --hours {c.get('max_hours')} --iterations {c.get('iterations')}"
+  return f"modal run --detach modal_app.py::{fn} {args}"
+
+
+def to_registry(project: str, r: dict) -> tuple[dict, dict]:
+  """One recovered run as the two files the platform keeps for its own runs: the registry record of what was
+  asked for, and the status of how it ended. Marked imported, because none of it went through an approval —
+  there was no cap, no approver and no bill, and the page says so rather than showing zeros."""
+  o, c = r["outcome"], r["config"]
+  ev = o.get("eval") or {}
+  state = "done" if o.get("iterations") else "unknown"
+  reg = dict(run_id=r["run"], mode="command", kind="command", project=project, imported=True,
+             command=launch_line(r), image="supermimic", gpu=r["gpu"], gpus=c.get("gpus", 1), rules=[],
+             snapshot={"commit": "", "dirty": False, "note": "no snapshot: the code was not frozen per run"},
+             quote={"budget_usd": 0, "basis": "not recorded: this run predates the platform"},
+             approval_id="", approved_by="", reason=r.get("note", ""), keep_if="", created=r["started"],
+             derives_from=(r.get("parent") or {}).get("run", ""),
+             parent_kind=(r.get("parent") or {}).get("kind", ""), data=r.get("data", ""), source=r.get("source", ""))
+  st = dict(run_id=r["run"], state=state, reason="imported from the volume; how it ended was not recorded",
+            cost_usd=None, step=o.get("iterations") or 0, elapsed_h=o.get("hours"),
+            metrics={k: v for k, v in (("eval_norm_return", ev.get("norm_return")), ("eval_failed_clips", ev.get("failed")),
+                                       ("train_return", o.get("train_return"))) if v is not None},
+            outputs=[], updated=r["started"] + (o.get("hours") or 0) * 3600)
+  return reg, st
+
+
+def write(project: str, doc: dict) -> int:
+  """Put the recovered runs where the platform keeps its own, so the project page manages them like any other."""
+  from arp.plat.cli import P, _write_json
+  n = 0
+  for r in doc["runs"]:
+    reg, st = to_registry(project, r)
+    _write_json(f"{P}/registry/{r['run']}.json", reg)
+    _write_json(f"{P}/status/{r['run']}.json", st)
+    n += 1
+  return n
+
+
 def build(project: str) -> dict:
   runs = lineage(collect())
   return dict(project=project, built=time.time(), volume=VOL,
@@ -161,9 +204,13 @@ if __name__ == "__main__":
   ap = argparse.ArgumentParser(prog="arp.plat.history", description=__doc__)
   ap.add_argument("--project", default="humanoid-motion-tracker")
   ap.add_argument("--out", default="web/tracker_history.json")
+  ap.add_argument("--register", action="store_true", help="also write the runs into the platform registry, so the "
+                  "project page shows them like any other project's")
   a = ap.parse_args()
   doc = build(a.project)
   with open(a.out, "w") as f:
     json.dump(doc, f, indent=1)
   roots = [r["run"] for r in doc["runs"] if not r.get("parent")]
   print(f"{len(doc['runs'])} runs -> {a.out} (roots: {', '.join(roots)})")
+  if a.register:
+    print(f"registered {write(a.project, doc)} runs under project {a.project}")
