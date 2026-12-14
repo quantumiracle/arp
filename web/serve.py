@@ -5,6 +5,11 @@
   /app        project workspace
   /about      public product page
   /whitepaper what ARP is and how a project runs, with what it has actually run
+  /tracker    the humanoid motion tracker's experiment history, rebuilt with `python -m arp.plat.history`
+  /tracker-zh the same history in Chinese, with the results chained up and why each change was made
+              Both read from local/, which git ignores: the reconstruction describes one project's own runs and
+              its benchmark scores, so it stays on the machine it was built on. Without that directory the two
+              routes answer with what to run to rebuild it, and /pages leaves them out.
   /api/feed   today's feed as JSON (web/feed.py, cached 30 min)
   /p          live project page (real runs, approvals, agent workspace); data from /api/* in web/api.py
               Live data needs modal: run this server with the ARP virtualenv, `.venv/bin/python web/serve.py`.
@@ -24,16 +29,19 @@ import pathlib
 import sys
 
 WEB = pathlib.Path(__file__).resolve().parent
+LOCAL = WEB.parent / "local"  # pages whose content is a project's own data, kept out of git (see .gitignore)
 sys.path.insert(0, str(WEB))
 sys.path.insert(0, str(WEB.parent))  # the arp package, for live data
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8800
 ROUTES = {"": "login.html", "login": "login.html", "home": "home.html", "app": "app.html", "demo": "workspace.html",
-          "about": "landing.html", "whitepaper": "whitepaper.html"}
+          "about": "landing.html", "whitepaper": "whitepaper.html", "tracker": "tracker.html", "tracker-zh": "tracker_zh.html"}
 REDIRECTS = {"p": "/app", "flow": "/whitepaper"}  # the old live project page and the first name of the whitepaper
 PAGES = [
   ("app.html", "Workspace (live)", "Daily project screen on live platform data: lineage, approvals, results by eval, run metrics, the real agent.", "local only"),
   ("workspace.html", "Workspace (example)", "The same screen with figures from the PinTracker runs, shown when no live project exists.",
    "https://claude.ai/artifact/ChByxyYo4R8HCXDB9fYPuq"),
+  ("tracker.html", "Tracker experiment history", "Every pre-platform run of the humanoid motion tracker, recovered from the volume and drawn as a tree.", "local only"),
+  ("tracker_zh.html", "跟踪器实验史 (中文)", "同一份历史的中文版，加上串起来的中间结果和每次改动的理由。", "local only"),
   ("whitepaper.html", "Whitepaper", "What ARP is, the loop end to end, the design decisions and what they cost, what has actually run, and what is missing.",
    "https://claude.ai/artifact/DWWnDkN5GhJz9xYyjJKa8i"),
   ("landing.html", "Landing page", "Public page: what the platform does, receipts from real runs, the cost estimator and quote requests.",
@@ -50,10 +58,15 @@ HEAD = ('<!doctype html><html><head><meta charset="utf-8">'
         '</head><body>')
 
 
+def _find(name: str) -> pathlib.Path | None:
+  """A page file, from web/ or from the gitignored local/ beside it."""
+  return next((d / name for d in (WEB, LOCAL) if (d / name).is_file()), None)
+
+
 def index() -> str:
   rows = "".join(
     f'<li><a href="/{f}">{html.escape(t)}</a><p>{html.escape(d)}</p><p class="pub">Published: <span>{u}</span></p></li>'
-    for f, t, d, u in PAGES)
+    for f, t, d, u in PAGES if _find(f))
   return f"""<title>ARP Local Pages</title>
 <style>
 :root {{ --paper: #eef1f4; --panel: #fff; --ink: #121a24; --muted: #566273; --rule: #d5dbe2; --accent: #2447c9; }}
@@ -125,9 +138,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
     name = self.path.split("?")[0].lstrip("/") or ""
     if name in ("api/projects", "api/project", "api/logs", "api/metrics"):
       return _api(self, name, None)
-    if name in ("api/feed", "feed_snapshot.json"):
+    if name in ("api/feed", "feed_snapshot.json", "tracker_history.json"):
       import feed
-      data = json.dumps(feed.feed(force="force=1" in self.path) if name == "api/feed" else json.loads((WEB / name).read_text())).encode()
+      src = _find(name)
+      if name != "api/feed" and src is None:
+        return _json(self, 404, {"error": f"{name} is not here; rebuild it with "
+                                          f"python -m arp.plat.history --project humanoid-motion-tracker --out local/{name}"})
+      data = json.dumps(feed.feed(force="force=1" in self.path) if name == "api/feed" else json.loads(src.read_text())).encode()
       self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(data)))
       self.end_headers(); self.wfile.write(data); return
     if name in REDIRECTS:
@@ -135,10 +152,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
       self.send_response(302); self.send_header("Location", REDIRECTS[name] + ("?" + q if q else "")); self.end_headers(); return
     if name == "pages":
       body = index()
-    elif name in ROUTES:
-      body = (WEB / ROUTES[name]).read_text()
-    elif name in {p[0] for p in PAGES}:
-      body = (WEB / name).read_text()
+    elif (src := _find(ROUTES.get(name) or (name if name in {p[0] for p in PAGES} else ""))) is not None:
+      body = src.read_text()
+    elif name in ROUTES or name in {p[0] for p in PAGES}:
+      body = (f"<title>Not here</title><main style='font:15px/1.6 system-ui;max-width:40em;margin:3em auto;padding:0 1em'>"
+              f"<h1>{html.escape(name)} is not in this checkout</h1><p>This page is built from one project's own runs, so "
+              f"its content stays on the machine that built it, in a <code>local/</code> directory git ignores. Rebuild it "
+              f"with:</p><pre>python -m arp.plat.history --project humanoid-motion-tracker --out local/tracker_history.json"
+              f"</pre></main>")
     else:
       self.send_error(404); return
     data = (HEAD + body + "</body></html>").encode()

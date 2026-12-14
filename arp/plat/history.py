@@ -1,6 +1,6 @@
 """Reconstruct a project's experiment history from what its runs left on the volume.
 
-  python -m arp.plat.history --project humanoid-motion-tracker --out web/tracker_history.json
+  python -m arp.plat.history --project humanoid-motion-tracker --out local/tracker_history.json
 
 The humanoid motion tracker was trained before this platform existed: every run was launched by hand with
 `modal run modal_app.py::train …`, so there is no registry, no approval and no recorded cost. What survives is
@@ -203,7 +203,7 @@ def build(project: str) -> dict:
 if __name__ == "__main__":
   ap = argparse.ArgumentParser(prog="arp.plat.history", description=__doc__)
   ap.add_argument("--project", default="humanoid-motion-tracker")
-  ap.add_argument("--out", default="web/tracker_history.json")
+  ap.add_argument("--out", default="local/tracker_history.json")  # local/ is gitignored: see web/serve.py
   ap.add_argument("--register", action="store_true", help="also write the runs into the platform registry, so the "
                   "project page shows them like any other project's")
   a = ap.parse_args()
