@@ -502,13 +502,13 @@ function renderTree() {
   };
   // A run says which run it builds on, so the project's experiments are a tree, not a list: each run sits under
   // the one whose result led to it, with its evals under it. Runs that name no parent are new lines of work.
-  const ids = new Set(main.map((r) => r.run_id));
-  const withEvals = (r, depth) => {
+  const ids = new Set(data.runs.map((r) => r.run_id));  // a run may build on an eval run too
+  const place = (r, depth) => {
     node(r, depth);
-    evalRuns.filter((e) => e.eval.target_run === r.run_id).forEach((e) => node(e, depth + 1));
-    main.filter((c) => c.derives_from === r.run_id).forEach((c) => withEvals(c, depth + 1));
+    evalRuns.filter((e) => e.eval.target_run === r.run_id).forEach((e) => place(e, depth + 1));
+    main.filter((c) => c.derives_from === r.run_id).forEach((c) => place(c, depth + 1));
   };
-  main.filter((r) => !r.derives_from || !ids.has(r.derives_from)).forEach((r) => withEvals(r, 0));
+  main.filter((r) => !r.derives_from || !ids.has(r.derives_from)).forEach((r) => place(r, 0));
   const orphans = evalRuns.filter((e) => !main.some((r) => r.run_id === e.eval.target_run)); orphans.forEach((e) => node(e, 0));
   const n = (data.workspace?.status || '').split('\n').filter(Boolean).length;
   $('chgCount').textContent = data.workspace?.exists ? (n ? `${n} file${n === 1 ? '' : 's'}` : 'clean') : 'no workspace';
