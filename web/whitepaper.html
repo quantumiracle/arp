@@ -290,6 +290,30 @@ agent writes code in. A sandbox with no credentials and an authenticated API is 
 command that takes three minutes prints nothing until it ends, and background jobs and exported variables do not
 survive. Experiments belong in <code>run_command</code>, which has a cap and a supervisor, not in the shell.</p>
 
+<h2>A project is a tree, and the platform should know it</h2>
+<p>Research does not advance as a list. A run is proposed because an earlier run came back a certain way: a
+continuation from its checkpoint, a variant with one thing changed, a fix for how it failed. That shape is a tree,
+and it is the real record of a project — what was tried, in what order, and what each attempt was answering.</p>
+<p>We tested this on a project that predates the platform. The humanoid motion tracker was trained over four weeks
+in 24 runs, launched by hand with no registry. Everything the trainer itself wrote survived on the volume — the
+full configuration of every run, its progress log, its benchmark scores, and, for seven of them, the exact
+checkpoint they continued from — so the tree could be rebuilt from the leftovers. Three things could not be:</p>
+<ul>
+<li><strong>Which dataset a run trained on</strong>, the single setting that decided more than any hyperparameter
+in that project. It was a command-line argument, so the trainer never saw it.</li>
+<li><strong>Which hardware it ran on</strong>, beyond the number of GPUs.</li>
+<li><strong>Why the run was proposed at all.</strong> Not one run recorded what question it was asking. The edges
+between runs that nothing recorded had to be inferred by comparing configurations — a reading of the history,
+not the history.</li>
+</ul>
+<p>So the platform now records the two facts that archaeology cannot recover. A proposal names the run it builds
+on (<code>derives_from</code>) beside the reason it already carried, and the project page draws the experiments as
+that tree: each run under the one whose result led to it, its evals under it, scores and cost on every node. The
+cost is one argument on one tool call; what it buys is that a year later the project explains itself, including
+to the next agent that picks it up — which reads the same tree through the platform tools.</p>
+<p class="note">The retrospective path stays available for work that came before: <code>arp/plat/history.py</code>
+rebuilds what it can from a volume and marks every recovered fact with where it came from.</p>
+
 <h2>What has actually run</h2>
 <p>Everything in this section is in the run registry; the costs are what the supervisor billed, not estimates.</p>
 <table>
@@ -332,6 +356,7 @@ platform is generic in shape, not yet in evidence.</li>
   <tr><td><code>arp/plat/agent_app.py</code></td><td>One agent turn, the workspace, the workspace shell</td></tr>
   <tr><td><code>arp/plat/turns.py</code></td><td>One turn at a time: the claim, the queue, the stop</td></tr>
   <tr><td><code>arp/plat/evals.py</code></td><td>Named evals, frozen per proposal, scored against a run's outputs</td></tr>
+  <tr><td><code>arp/plat/history.py</code></td><td>Rebuilds the experiment tree of a project that ran before the platform</td></tr>
   <tr><td><code>arp/plat/mcp_server.py</code></td><td>The platform tools the agent is given</td></tr>
   <tr><td><code>web/app.html</code>, <code>web/api.py</code></td><td>The project page: board, lineage, run detail, agent, shell</td></tr>
 </table>

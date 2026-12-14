@@ -57,6 +57,8 @@ change code, write small scripts, check them quickly on CPU, then run experiment
   they approve or reject it in one click. So do not end a turn with "want me to run it?" or wait for a reply before
   proposing: make the call, then say in one line what is on the board. Never try to approve spending yourself.
 - The same holds for evaluations: propose one with propose_eval and let the user decide on the board.
+- Every run after the first builds on one: pass its run_id as derives_from, and let the reason say what its result
+  made you try. That pair is the project's experiment tree; a run proposed without it looks like it came from nowhere.
 - Have scripts report metrics with `import arp; arp.log(step, name=value)` and write kept files to `arp.out_dir()`.
   Add stop rules for failure signs you can predict (for example a loss above a bound).
 - Judge results with the project's fixed evaluation, not the training curve.

@@ -22,8 +22,13 @@ IMAGES = ("base", "torch", "supermimic")  # one run_cmd_<image> function each, i
 def request(project: str, repo: str, command: str, cap_usd: float, reason: str, keep_if: str, image: str = "base",
             gpu: str = "", gpus: int = 1, rules: list | None = None, stall_min: float = 15.0, launch_if_approved: bool = True, wake_agent: bool = False,
             snapshot_path: str | None = None, snapshot_info: dict | None = None, extra_env: dict | None = None,
-            eval_meta: dict | None = None) -> dict:
-  """repo: the code to freeze; or pass snapshot_path (an already frozen tarball on the volume, as evals do)."""
+            eval_meta: dict | None = None, derives_from: str = "") -> dict:
+  """repo: the code to freeze; or pass snapshot_path (an already frozen tarball on the volume, as evals do).
+
+  derives_from: the run this one builds on. Recording it at proposal time, next to the reason, is what makes a
+  project's experiment tree a record rather than archaeology (arp/plat/history.py reconstructs it for projects
+  that predate the platform, and loses exactly this edge and this reason).
+  """
   if image not in IMAGES:
     raise ValueError(f"image must be one of {IMAGES}")
   if gpu and gpu not in GPUS:
@@ -47,7 +52,7 @@ def request(project: str, repo: str, command: str, cap_usd: float, reason: str, 
   rate = run_rate(gpu, gpus)
   payload = dict(kind="command", run_id=run_id, project=project, command=command, image=image, gpu=gpu, gpus=gpus,
                  rules=rules or [], stall_min=stall_min, snapshot=info, wake_agent=wake_agent, snapshot_path=snapshot_path,
-                 extra_env=extra_env or {}, eval=eval_meta)
+                 extra_env=extra_env or {}, eval=eval_meta, derives_from=derives_from)
   quote = dict(budget_usd=cap_usd, rate_usd_h=rate, max_hours=round(cap_usd / rate, 2),
                basis="hard cap; speed not quoted for free-form commands", confidence="cap only")
   rec = approvals.request(json.dumps(payload), quote, reason, keep_if, kind="command", project=project, cap_usd=cap_usd)
@@ -72,7 +77,8 @@ def launch(approval_id: str) -> dict:
   _write_json(f"{P}/registry/{pl['run_id']}.json", dict(run_id=pl["run_id"], mode="command", kind="command", project=pl["project"],
               command=pl["command"], image=pl["image"], gpu=pl["gpu"], gpus=pl["gpus"], rules=pl["rules"], snapshot=pl["snapshot"],
               quote=rec["quote"], approval_id=approval_id, approved_by=rec.get("decided_by"), reason=rec["reason"],
-              keep_if=rec["keep_if"], call_id=call.object_id, created=time.time(), eval=pl.get("eval")))
+              keep_if=rec["keep_if"], call_id=call.object_id, created=time.time(), eval=pl.get("eval"),
+              derives_from=pl.get("derives_from", "")))
   return dict(launched=True, run_id=pl["run_id"], call_id=call.object_id)
 
 

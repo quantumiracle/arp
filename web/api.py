@@ -102,7 +102,8 @@ def project(name: str) -> dict:
                      commit=(r.get("snapshot") or {}).get("commit", "")[:10], dirty=(r.get("snapshot") or {}).get("dirty"),
                      approved_by=r.get("approved_by"), created=r.get("created"), state=s.get("state", "queued"),
                      reason_end=s.get("reason", ""), cost_usd=s.get("cost_usd", 0), step=s.get("step", 0), metrics=s.get("metrics") or {},
-                     outputs=s.get("outputs") or [], updated=s.get("updated"), eval=r.get("eval")))
+                     outputs=s.get("outputs") or [], updated=s.get("updated"), eval=r.get("eval"),
+                     derives_from=r.get("derives_from", "")))
   pend = [dict(id=a["id"], kind=a.get("kind"), cap_usd=a["cap_usd"], reason=a["reason"], keep_if=a["keep_if"],
                command=a["payload"].get("command") if a.get("kind") == "command" else a["payload"].get("name"),
                gpu=a["payload"].get("gpu") or "CPU", policy=a.get("policy_note"), created=a["created"])

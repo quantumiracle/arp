@@ -73,6 +73,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .node .s { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
 .node .score { font-size: 12px; color: var(--muted); }
 .node .score.best { color: var(--pass); font-weight: 700; }
+.linkish { border: 0; background: transparent; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; }
+.linkish:hover { text-decoration: underline; }
 .tree .d1 { padding-left: 14px; } .tree .d2 { padding-left: 28px; }
 .d1 .node, .d2 .node { position: relative; }
 .d1 .node::before, .d2 .node::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 50%; width: 7px; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); border-bottom-left-radius: 4px; }
@@ -487,18 +489,26 @@ function renderTree() {
   const main = data.runs.filter((r) => !r.eval);
   if (!main.length) { ul.appendChild(el('li', 'note', 'No runs yet. Ask the agent for the first experiment.')); return; }
   const node = (r, depth) => {
-    const li = el('li', 'd' + depth);
+    const li = el('li', 'd' + Math.min(depth, 2));
     const b = el('button', 'node'); b.type = 'button'; b.setAttribute('aria-current', String(view === 'run' && runId === r.run_id));
     const sc = ev && !r.eval ? score(r.run_id, ev) : null;
     const right = r.eval ? (r.metrics?.[r.eval.metric] != null ? String(r.metrics[r.eval.metric]) : '') : sc ? fmtScore(sc, ev) : '';
     b.append(el('span', 'dot ' + stateDot(r.state)), el('span', 't', r.eval ? `eval ${r.eval.name} v${r.eval.version}` : short(label(r), 40)),
       el('span', 'score' + (sc && isBest(r.run_id, ev) ? ' best' : ''), right),
       el('span', 's', `${usd(r.cost_usd)}, ${(stateText[r.state] || r.state).toLowerCase()}, ${ago(r.created)}`));
-    b.title = r.command;
+    b.title = r.derives_from ? `${r.command}\n\nBuilds on ${r.derives_from}: ${r.reason || ''}` : r.command;
     b.addEventListener('click', () => openRun(r.run_id));
     li.appendChild(b); ul.appendChild(li);
   };
-  for (const r of main) { node(r, 0); evalRuns.filter((e) => e.eval.target_run === r.run_id).forEach((e) => node(e, 1)); }
+  // A run says which run it builds on, so the project's experiments are a tree, not a list: each run sits under
+  // the one whose result led to it, with its evals under it. Runs that name no parent are new lines of work.
+  const ids = new Set(main.map((r) => r.run_id));
+  const withEvals = (r, depth) => {
+    node(r, depth);
+    evalRuns.filter((e) => e.eval.target_run === r.run_id).forEach((e) => node(e, depth + 1));
+    main.filter((c) => c.derives_from === r.run_id).forEach((c) => withEvals(c, depth + 1));
+  };
+  main.filter((r) => !r.derives_from || !ids.has(r.derives_from)).forEach((r) => withEvals(r, 0));
   const orphans = evalRuns.filter((e) => !main.some((r) => r.run_id === e.eval.target_run)); orphans.forEach((e) => node(e, 0));
   const n = (data.workspace?.status || '').split('\n').filter(Boolean).length;
   $('chgCount').textContent = data.workspace?.exists ? (n ? `${n} file${n === 1 ? '' : 's'}` : 'clean') : 'no workspace';
@@ -788,6 +798,12 @@ function renderRun() {
     ['Code', (r.commit || 'no commit') + (r.dirty ? ' with uncommitted changes' : '')], ['Stop rules', (r.rules || []).map((x) => `${x.metric} ${x.op} ${x.value}`).join(', ') || 'cap, stall and non-finite checks only'],
     ['Approved by', r.approved_by || ''], ['Outputs', r.outputs.join(', ') || 'none'], ['Started', ago(r.created)]];
   if (r.eval) rows.unshift(['Scores', `${r.eval.target_run.replace(name + '-', '')} with ${r.eval.name} v${r.eval.version}`]);
+  if (r.derives_from) {  // the run this one came out of, and the way back to it
+    const prev = data.runs.find((x) => x.run_id === r.derives_from);
+    const link = el('button', 'linkish', prev ? short(label(prev), 60) : r.derives_from); link.type = 'button';
+    link.addEventListener('click', () => openRun(r.derives_from));
+    rows.unshift(['Builds on', link]);
+  }
   sec.appendChild(kvList(rows)); mid.appendChild(sec);
   const scores = evalNames().map((n) => [n, score(r.run_id, n)]).filter(([, c]) => c);
   if (scores.length) { const s2 = el('section', 'block'); s2.appendChild(el('h2', '', 'Eval scores')); s2.appendChild(kvList(scores.map(([n, c]) => [n, fmtScore(c, n) + (isBest(r.run_id, n) ? ', best in project' : '')]))); mid.appendChild(s2); }

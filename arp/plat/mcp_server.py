@@ -65,7 +65,8 @@ def request_approval(spec: dict, reason: str, keep_if: str) -> dict:
 
 @mcp.tool()
 def run_command(command: str, cap_usd: float, reason: str, keep_if: str, project: str = "", repo: str = "", gpu: str = "",
-                gpus: int = 1, image: str = "base", rules: list[dict] | None = None, stall_min: float = 15.0) -> dict:
+                gpus: int = 1, image: str = "base", rules: list[dict] | None = None, stall_min: float = 15.0,
+                derives_from: str = "") -> dict:
   """Run any command on a snapshot of the repository (tracked and untracked files, uncommitted changes included).
 
   gpu: "" for CPU only, or H100, H200, A100-80GB, L40S, L4. image: "base" (Python 3.12 + numpy; pip install in the
@@ -73,7 +74,11 @@ def run_command(command: str, cap_usd: float, reason: str, keep_if: str, project
   [{"metric": "critic_loss", "op": ">", "value": 1000}]. Non-finite metrics, a stall of stall_min minutes and the
   cap always stop it. Starts at once when the project's policy auto-approves the cap; otherwise it puts the request
   on the user's board to approve or reject, and returns the approval id. This call IS how you propose a run: make it
-  rather than describing the run and asking for permission."""
+  rather than describing the run and asking for permission.
+
+  derives_from: the run_id this run builds on — the one whose result made you propose this. Set it whenever there
+  is one (a continuation, a variant, a fix), and leave it empty only for a genuinely new line of work. It is what
+  makes the project's experiment tree a record: the tree draws this edge, and `reason` becomes the why on it."""
   import os
   from arp.plat import commands
   project = project or os.environ.get("ARP_PROJECT", "")
@@ -81,7 +86,8 @@ def run_command(command: str, cap_usd: float, reason: str, keep_if: str, project
     return dict(error="give the project name")
   try:
     return commands.request(project, repo or os.environ.get("ARP_REPO", "."), command, cap_usd, reason, keep_if, image=image,
-                            gpu=gpu, gpus=gpus, rules=rules, stall_min=stall_min, wake_agent=os.environ.get("ARP_ROLE") == "agent")
+                            gpu=gpu, gpus=gpus, rules=rules, stall_min=stall_min, derives_from=derives_from,
+                            wake_agent=os.environ.get("ARP_ROLE") == "agent")
   except ValueError as e:
     return dict(error=str(e))
 
