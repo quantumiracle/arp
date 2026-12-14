@@ -1,256 +1,798 @@
 {
- "fetched_at": "2026-11-26T17:13:57+00:00",
+ "fetched_at": "2026-12-13T23:59:18+00:00",
  "errors": {},
  "papers": [
   {
-   "title": "Real2SimLab: A Unified Platform for Real-to-Simulation Transfer",
-   "url": "https://huggingface.co/papers/2611.34849",
-   "id": "2611.34849",
-   "upvotes": 101,
-   "org": "PKU-VaLuE-Lab",
-   "summary": "Real-to-simulation transfer, which builds simulations from real-world observations, has long been studied in research and industry. Recently, coding agents have become capable of generating simulation programs from video recordings, and sev",
-   "github": "https://github.com/Real2SimHub/Real2SimLab",
-   "date": "2026-11-24"
+   "title": "3D Coding: Foundations, Representations, Methods, Benchmarks, and Applications",
+   "url": "https://huggingface.co/papers/2612.17181",
+   "id": "2612.17181",
+   "upvotes": 135,
+   "org": "Halley-Lab",
+   "summary": "3D coding unifies programmatic representations of spatial and dynamic content, surveys generation and evaluation methods, and outlines applications and open challenges for editable, simulatable, and manufacturable 3D content.",
+   "github": "https://github.com/Halley-Lab/Awesome-3D-Coding",
+   "date": "2026-12-09"
   },
   {
-   "title": "Sage-Med: Scaling Medical Multimodal Intelligence",
-   "url": "https://huggingface.co/papers/2611.34575",
-   "id": "2611.34575",
-   "upvotes": 82,
-   "org": "Shanghai AI Laboratory",
-   "summary": "Establishing effective scaling laws for medical multimodal large language models (MLLMs) remains a persistent and fundamental challenge. Our systematic evaluation shows that existing medical MLLMs tend to underperform frontier general-purpo",
-   "github": "https://github.com/Sage-Med/Sage-Med-Preview",
-   "date": "2026-11-24"
-  },
-  {
-   "title": "Mixture-of-Loops Transformer",
-   "url": "https://huggingface.co/papers/2611.34923",
-   "id": "2611.34923",
-   "upvotes": 57,
-   "org": "ByteDance Seed",
-   "summary": "A Mixture-of-Loops Transformer reuses key-value memory across loops and depths, and its U-shaped variant improves pretraining efficiency and inference latency.",
-   "github": "https://github.com/hustvl/MoLT",
-   "date": "2026-11-24"
-  },
-  {
-   "title": "VibeVideoAgent: Closing the Perceptual Loop for Code-Driven Video Generation",
-   "url": "https://huggingface.co/papers/2611.34237",
-   "id": "2611.34237",
-   "upvotes": 54,
-   "org": "Kling-Keye",
-   "summary": "Code-driven video generation asks a coding agent to write and run rendering programs. This gives exact control over typography, data visualizations, synchronized audio, and multi-shot scenes, and it leaves an editable project behind. A prog",
-   "github": "https://github.com/Kling-Keye/VibeVideoAgent",
-   "date": "2026-11-24"
-  },
-  {
-   "title": "DyLoMo-DiT: Dynamic Looped Mixture-of-Experts Diffusion Transformers",
-   "url": "https://huggingface.co/papers/2611.30844",
-   "id": "2611.30844",
-   "upvotes": 50,
-   "org": "",
-   "summary": "A dynamic looped mixture-of-experts diffusion transformer reuses shared parameters and varies compute across noise levels, improving image generation quality under matched budgets.",
-   "github": "https://github.com/OneBoxCream/DyLoMo-DiT",
-   "date": "2026-11-22"
-  },
-  {
-   "title": "PyRUA-Dex: Learning Programmatic Policies for Dexterous Bimanual Manipulation with Coding Agents",
-   "url": "https://huggingface.co/papers/2611.33144",
-   "id": "2611.33144",
-   "upvotes": 43,
+   "title": "PyRUA-Coder 1.0: Towards a Real-Time Open-World Robot-Use Agent",
+   "url": "https://huggingface.co/papers/2612.17172",
+   "id": "2612.17172",
+   "upvotes": 97,
    "org": "DAGroup-PKU",
-   "summary": "A framework enables coding agents to develop dexterous manipulation policies without demonstrations by exploring and distilling successful attempts into a program, then refining it for strong simulated and real-world results.",
+   "summary": "Robot-use agents must reconcile two seemingly competing objectives: real-time execution and open-world generalization. We observe that the need for explicit reasoning is intrinsically tied to text-based action representation. Things become ",
    "github": "",
-   "date": "2026-11-23"
+   "date": "2026-12-09"
   },
   {
-   "title": "Improving and Expanding Video Editing Capabilities Without Videos",
-   "url": "https://huggingface.co/papers/2611.34941",
-   "id": "2611.34941",
+   "title": "Object Anchor:Scaling Instance-Centric Generative Video Rendering",
+   "url": "https://huggingface.co/papers/2612.14777",
+   "id": "2612.14777",
+   "upvotes": 95,
+   "org": "GenuX",
+   "summary": "Generative rendering transforms coarse 3D renderings into photorealistic videos, combining the precise spatial and motion control of 3D graphics with the realism of video generation model. However, geometric conditioning controls where obje",
+   "github": "https://github.com/GenuX-Tech/ObjectAnchor",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "Understanding and Harnessing Latent Knowledge in Large Foundation Models",
+   "url": "https://huggingface.co/papers/2612.17246",
+   "id": "2612.17246",
+   "upvotes": 90,
+   "org": "National University of Singapore",
+   "summary": "Latent knowledge in large foundation models is defined and examined through behavioral comparisons, probes, interventions, and reuse tests to determine when models access, use, or acquire information.",
+   "github": "https://github.com/muzishen/Awesome-Latent-Knowledge",
+   "date": "2026-12-09"
+  },
+  {
+   "title": "CausalViT: A Native Causal Vision Encoder at Million-Token Scale",
+   "url": "https://huggingface.co/papers/2612.11463",
+   "id": "2612.11463",
+   "upvotes": 75,
+   "org": "KlingAI Research",
+   "summary": "We introduce CausalViT, a native causal vision encoder that scales to millions of visual tokens under constant history memory while preserving fine-grained spatial semantics. At its core lies a 3:1 hybrid spatiotemporal backbone pairing int",
+   "github": "",
+   "date": "2026-12-06"
+  },
+  {
+   "title": "Qwen-SVG: Unified Vision-Language-Audio Generation via Pure Code Representation",
+   "url": "https://huggingface.co/papers/2612.15631",
+   "id": "2612.15631",
+   "upvotes": 71,
+   "org": "Qwen",
+   "summary": "Language conveys meaning through characters, images and videos capture appearance and motion in pixels, and audio records sound as a waveform. Of these representations, only language has explicit semantics at the level of words and phrases.",
+   "github": "https://github.com/QwenLM/Qwen-SVG",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "WeMM-Embedding-Omni: Pushing the Embedding Frontier Across Modalities, Tasks, and Scales",
+   "url": "https://huggingface.co/papers/2612.15097",
+   "id": "2612.15097",
+   "upvotes": 60,
+   "org": "Tencent",
+   "summary": "In this report, we present WeMM-Embedding-Omni, a family of universal omnimodal embedding models that advances the WeMM-Embedding series across modalities, tasks, and scales. The family spans model sizes from 0.9B to 35B-A3B with flexible o",
+   "github": "https://github.com/Tencent/WeMM-Embedding",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "Beyond Motion Copying: Instruction-Guided Character Animation via Instruction Contrast",
+   "url": "https://huggingface.co/papers/2612.15464",
+   "id": "2612.15464",
+   "upvotes": 45,
+   "org": "Adobe",
+   "summary": "EditAnimate enables text-guided edits to motion attributes in character image animation while preserving the reference video's remaining motion, using instruction contrast in a flow-matching objective to avoid copying the reference motion.",
+   "github": "",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "StruC: Structured SVG Generation via Contour Latent Flow",
+   "url": "https://huggingface.co/papers/2612.15910",
+   "id": "2612.15910",
+   "upvotes": 43,
+   "org": "Amazon",
+   "summary": "StruC generates editable SVGs from raster images by learning layered contour occupancy and local contour fragments with structured latent flow models, improving structural recovery and editability.",
+   "github": "",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "Multi-LoRA Training: Synchronization Is All Devices Don't Need",
+   "url": "https://huggingface.co/papers/2612.15016",
+   "id": "2612.15016",
+   "upvotes": 42,
+   "org": "Mind Lab",
+   "summary": "Concurrent LoRA fine-tuning multiplexes independent tenant sessions over a shared model, yet existing multi-LoRA systems across GPUs stall on online workloads. Pipeline parallelism leaves bubbles from heavy vocabulary projection on the fina",
+   "github": "",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "Code as Pixels: Language Model Programs for Better Image Diffusion",
+   "url": "https://huggingface.co/papers/2612.17346",
+   "id": "2612.17346",
    "upvotes": 40,
-   "org": "Carnegie Mellon University School of Computer Science",
-   "summary": "Image-to-Video Transfer improves pretrained video editors by training them as image editors on single images, enabling new video editing tasks and state-of-the-art results on OpenVE-Bench and OpenVE++.",
-   "github": "https://github.com/HorizonWind2004/i2v-transfer",
-   "date": "2026-11-24"
+   "org": "USC Physical Superintelligence (PSI) Lab",
+   "summary": "A training-free framework uses language model programs to edit pixels at an intermediate diffusion step, enabling precise text-to-image generation and drift-free multi-turn editing without fine-tuning.",
+   "github": "https://github.com/Hongyang-Du/code_as_pixels",
+   "date": "2026-12-09"
   },
   {
-   "title": "DocSEAM: Bidirectional Cross-Page Encoding for Multi-Page Document Understanding",
-   "url": "https://huggingface.co/papers/2611.34420",
-   "id": "2611.34420",
+   "title": "MiDiVLA: Pretraining Vision-Language-Action Models with Multi-Scale Decoupled Latent Actions from Internet Videos",
+   "url": "https://huggingface.co/papers/2612.16918",
+   "id": "2612.16918",
+   "upvotes": 38,
+   "org": "",
+   "summary": "A framework learns latent actions from unlabeled Internet videos through multi-scale decoupled dynamics modeling, uses them as pseudo-labels to pretrain vision-language-action models, and adapts with limited robot data to improve manipulati",
+   "github": "https://github.com/Weiyu0726/MiDiVLA",
+   "date": "2026-12-09"
+  },
+  {
+   "title": "Rethinking Search Agents Beyond Weights: Harness Evolution via Recursive Self-Improvement",
+   "url": "https://huggingface.co/papers/2612.15230",
+   "id": "2612.15230",
+   "upvotes": 37,
+   "org": "Kling-Keye",
+   "summary": "A search agent's open-web capabilities depend not only on model weights but also on its harness, motivating test-time Harness Recursive Self-Improvement (Harness RSI). However, applying existing methods to open-web search presents challenge",
+   "github": "",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "Spec2Repo: Benchmarking Coding Agents on Software Generation from Behavioral Specifications",
+   "url": "https://huggingface.co/papers/2612.13254",
+   "id": "2612.13254",
+   "upvotes": 37,
+   "org": "",
+   "summary": "Coding agents are increasingly expected to build software from scratch, working from a natural language description of the program and making every design decision themselves. A benchmark in this setting should leave the design to the agent",
+   "github": "",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "MobileRUA: An Agent Framework for Household Mobile Manipulation",
+   "url": "https://huggingface.co/papers/2612.14377",
+   "id": "2612.14377",
+   "upvotes": 34,
+   "org": "Peking University",
+   "summary": "Household mobile manipulation alternates between cross-room search and bimanual manipulation. Driving this loop with one multimodal large language model (M-LLM) faces three obstacles: constrained workspaces obscure reachability in egocentri",
+   "github": "https://github.com/kaname-madoka18/MobileRUA",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "Can Coding Agents Build Search Engines?",
+   "url": "https://huggingface.co/papers/2612.16984",
+   "id": "2612.16984",
+   "upvotes": 33,
+   "org": "Beijing Academy of Artificial Intelligence",
+   "summary": "A benchmark of 47 realistic tasks evaluates coding agents on building and optimizing search engines, revealing limitations in task adaptation, quality-latency trade-offs, validation feedback use, and generalization to unseen queries.",
+   "github": "https://github.com/VectorSpaceLab/Search-Engine-Bench",
+   "date": "2026-12-09"
+  },
+  {
+   "title": "JoyAI-Retail-VL: E-Commerce Native Multimodal Foundation Models",
+   "url": "https://huggingface.co/papers/2612.16321",
+   "id": "2612.16321",
+   "upvotes": 32,
+   "org": "jingdong",
+   "summary": "JoyAI-Retail-VL is a family of retail-focused multimodal language models in 27B dense, 35B-A3B mixture-of-experts, and 4B dense sizes that combines e-commerce domain data, progressive training, and efficient infrastructure to deliver strong",
+   "github": "",
+   "date": "2026-12-09"
+  },
+  {
+   "title": "Causal Self Forcing: Causal Teachers Beat Bidirectional Teachers in Interactive Video Model Distillation",
+   "url": "https://huggingface.co/papers/2611.38678",
+   "id": "2611.38678",
+   "upvotes": 31,
+   "org": "alibaba",
+   "summary": "Causal Self Forcing trains few-step autoregressive video world models by having a Diffusion-Forcing teacher score on-policy student rollouts under noised history, improving long video generation over matched distillation baselines and large",
+   "github": "",
+   "date": "2026-11-27"
+  },
+  {
+   "title": "Planopolis: From a Single Layout to a Realistic 3D Urban World",
+   "url": "https://huggingface.co/papers/2612.16851",
+   "id": "2612.16851",
+   "upvotes": 31,
+   "org": "KAIST AI",
+   "summary": "Planopolis generates detailed semantic urban meshes from semantic and height maps by cascading semantic conditioning across generation stages and using video diffusion for realistic, text-controllable urban appearances.",
+   "github": "https://github.com/cvlab-kaist/Planopolis",
+   "date": "2026-12-09"
+  },
+  {
+   "title": "Feed-Forward Long Sequence Streaming 3D Gaussian Splatting with Token Memory Retrieval",
+   "url": "https://huggingface.co/papers/2612.17335",
+   "id": "2612.17335",
+   "upvotes": 29,
+   "org": "Sony",
+   "summary": "Streaming feed-forward 3D Gaussian Splatting (3DGS) processes a stream of input images, enabling scalable reconstruction of long sequences and scene updates as new observations arrive. However, existing methods predict pixel-aligned Gaussia",
+   "github": "https://github.com/cvlab-kaist/ReMemSplat",
+   "date": "2026-12-09"
+  },
+  {
+   "title": "CROSSBOW: Efficient Cross-gated 4D Representation Refinement Built On Frozen Weights for High-Resolution Reconstruction",
+   "url": "https://huggingface.co/papers/2612.15486",
+   "id": "2612.15486",
+   "upvotes": 29,
+   "org": "GoogleDeepMind",
+   "summary": "Recovering fine geometric detail such as thin structures and sharp object boundaries from videos remains a key challenge for feed-forward 3D and 4D reconstruction models. Reconstruction quality is ultimately bounded by representation qualit",
+   "github": "",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "H2-DETR: Hierarchical Hybrid Vision Transformer for Real-Time Object Detection",
+   "url": "https://huggingface.co/papers/2612.14489",
+   "id": "2612.14489",
+   "upvotes": 28,
+   "org": "Intellindust",
+   "summary": "A hierarchical hybrid vision transformer detector distills multi-scale features from a plain ViT teacher to improve small-object detection and achieves state-of-the-art real-time detection and instance segmentation.",
+   "github": "https://github.com/Intellindust-AI-Lab/H2-DETR",
+   "date": "2026-12-08"
+  },
+  {
+   "title": "Agentic Video Motion Editing with Point Tracks",
+   "url": "https://huggingface.co/papers/2612.17336",
+   "id": "2612.17336",
    "upvotes": 26,
-   "org": "MMLab@NTU",
-   "summary": "DocSEAM is a lightweight module between a pretrained vision encoder and language model that enriches page visual tokens with neighboring-page context via center-anchored masked self-attention, improving multi-page document VQA and reducing ",
-   "github": "https://github.com/mossbee/DocSEAM",
-   "date": "2026-11-24"
+   "org": "National Yang Ming Chiao Tung University",
+   "summary": "An agentic framework edits video motion from text by converting source point tracks into target tracks and using a track-conditioned video-to-video model to generate and review the result.",
+   "github": "https://github.com/cdfan0627/Agentic-Video-Motion-Editing",
+   "date": "2026-12-09"
   },
   {
-   "title": "Let Vision-Language Models Generate Images through Their Representations",
-   "url": "https://huggingface.co/papers/2611.31237",
-   "id": "2611.31237",
+   "title": "The Erasure Index: Your Model Still Remembers What It Unlearned",
+   "url": "https://huggingface.co/papers/2612.05870",
+   "id": "2612.05870",
+   "upvotes": 25,
+   "org": "",
+   "summary": "The Erasure Index distinguishes truly removed facts from merely hidden ones by measuring how quickly models relearn forgotten facts relative to learning invented facts, revealing that most apparent unlearning is hiding rather than removal.",
+   "github": "",
+   "date": "2026-12-02"
+  },
+  {
+   "title": "Edit What Matters: Context-Aware Sparse Inference for Visual Editing",
+   "url": "https://huggingface.co/papers/2612.16694",
+   "id": "2612.16694",
+   "upvotes": 24,
+   "org": "Sony",
+   "summary": "SLICE accelerates pretrained image editors for local edits by running only selected image tokens and their context, with occasional dense evaluations to correct drift, achieving speedups without retraining.",
+   "github": "",
+   "date": "2026-12-09"
+  },
+  {
+   "title": "DiFF3R: Distractor-Free Feed-Forward 3D Reconstruction via Cross-View Feature Completion",
+   "url": "https://huggingface.co/papers/2612.15485",
+   "id": "2612.15485",
    "upvotes": 24,
    "org": "KAIST AI",
-   "summary": "Integral converts a pretrained vision-language model into a unified multimodal model by constructing a shared visual representation space, preserving understanding while enabling strong visual generation.",
-   "github": "https://github.com/the-jb/integral",
-   "date": "2026-11-22"
+   "summary": "DiFF3R recovers static content occluded by distractors by completing features in a 3D foundation model’s representation space using flow matching and cross-view cues, without requiring masks at inference.",
+   "github": "",
+   "date": "2026-12-08"
   },
   {
-   "title": "HOG-WAM: Improving Visual Robustness through Future Gradient Prediction",
-   "url": "https://huggingface.co/papers/2611.34811",
-   "id": "2611.34811",
-   "upvotes": 22,
-   "org": "intelligence++",
-   "summary": "HOG-WAM improves visually robust control in world-action models by adding future Histograms of Oriented Gradients as auxiliary structural supervision through a training-only HOG diffusion transformer, yielding higher success under observati",
-   "github": "https://github.com/iPPLab/HOG-WAM",
-   "date": "2026-11-24"
+   "title": "Real-Time VLAs with World Model Foresight",
+   "url": "https://huggingface.co/papers/2612.17132",
+   "id": "2612.17132",
+   "upvotes": 23,
+   "org": "Tsinghua University",
+   "summary": "WM4VLA forecasts execution-time observations with a horizon-conditioned world model to align asynchronous VLA inference and robot execution, enabling real-time control with lower latency.",
+   "github": "https://github.com/ky-ji/WM4VLA",
+   "date": "2026-12-09"
   },
   {
-   "title": "Playfulness as Feedback for Agentic Game Development",
-   "url": "https://huggingface.co/papers/2611.33457",
-   "id": "2611.33457",
-   "upvotes": 18,
-   "org": "Show Lab",
-   "summary": "Play2Evolve uses AI agents to iteratively playtest, diagnose, and improve generated games through initialization, refinement, and evolution stages, enhancing functionality, visuals, and gameplay quality.",
-   "github": "https://github.com/showlab/Play2Evolve",
-   "date": "2026-11-23"
+   "title": "Casual Exo2Ego: From Third-Person Recordings to First-Person Videos",
+   "url": "https://huggingface.co/papers/2612.16424",
+   "id": "2612.16424",
+   "upvotes": 23,
+   "org": "University of Washington",
+   "summary": "A framework generates egocentric video from a single monocular exocentric recording by combining scene geometry, human motion, and camera cues to guide a pretrained video generator, improving fidelity and quality on benchmarks.",
+   "github": "https://github.com/ShihMengLi/casual_exo2ego",
+   "date": "2026-12-09"
   },
   {
-   "title": "EgoUseBench: Benchmarking Computer-Use Agents under Evolving First-Person Contexts",
-   "url": "https://huggingface.co/papers/2611.34466",
-   "id": "2611.34466",
-   "upvotes": 18,
-   "org": "Zhejiang University",
-   "summary": "AI wearables, such as smart glasses, extend the context available to agents beyond digital environments to users' physical surroundings. With these devices, computer tasks can originate from users' ongoing activities rather than solely from",
-   "github": "https://github.com/YurunChen/EgoUseBench",
-   "date": "2026-11-24"
+   "title": "Into the Continuum: Efficient Semi-Continuous Diffusion LLMs",
+   "url": "https://huggingface.co/papers/2612.16310",
+   "id": "2612.16310",
+   "upvotes": 23,
+   "org": "National University of Singapore",
+   "summary": "A low-data conversion method turns pretrained autoregressive language models into blockwise continuous-state generators through joint endpoint reconstruction and interior denoising, improving benchmark scores while reducing training needs.",
+   "github": "https://github.com/xyangzhou/SC-dLLM",
+   "date": "2026-12-09"
+  },
+  {
+   "title": "4K4World: Photorealistic Feed-Forward 3D Gaussian Splatting at 4K Resolution",
+   "url": "https://huggingface.co/papers/2612.01299",
+   "id": "2612.01299",
+   "upvotes": 21,
+   "org": "The Hong Kong University of Science and Technology",
+   "summary": "4K4World reconstructs 3D Gaussian scenes from fewer than ten forward-facing 4K images in about two seconds, using a sparse non-uniform frustum voxel grid and progressive feature incorporation with a learned refiner to achieve high-quality 4",
+   "github": "https://github.com/weiyixue999/4K4World",
+   "date": "2026-11-30"
+  }
+ ],
+ "arxiv": [
+  {
+   "title": "MI-MMSearch: Multi-Image Vision Centric Benchmark for Multimodal Agentic Search",
+   "url": "https://arxiv.org/abs/2612.17347v1",
+   "id": "2612.17347",
+   "version": "2612.17347v1",
+   "summary": "Multimodal large language models (MLLMs) are now capable of leveraging external search tools for visual question answering. However, existing multimodal deep research systems still exhibit shallow multimodal reasoning. Current benchmarks typically rely on a si",
+   "authors": "Kartik Narayan, Tian Cao, Zhen Yang et al.",
+   "category": "cs.CV",
+   "date": "2026-12-10",
+   "comment": "Dataset will be released soon",
+   "on_hf": false
+  },
+  {
+   "title": "SoPhy: Physically Plausible Video Generation via Self-Distillation",
+   "url": "https://arxiv.org/abs/2612.17344v1",
+   "id": "2612.17344",
+   "version": "2612.17344v1",
+   "summary": "Video diffusion models can synthesize visually realistic scenes but often struggle to generate physically plausible motion and interactions. Recent approaches address this limitation by transferring knowledge from separately pretrained video understanding mode",
+   "authors": "Md Haider Zama, David Romero, Salman Khan et al.",
+   "category": "cs.CV",
+   "date": "2026-12-10",
+   "comment": "Project page: https://haiderzm.github.io/sophy/",
+   "on_hf": false
+  },
+  {
+   "title": "Learning Electron Densities for Quantum-Informed Modeling of Biological Systems",
+   "url": "https://arxiv.org/abs/2612.17340v1",
+   "id": "2612.17340",
+   "version": "2612.17340v1",
+   "summary": "All ground-state properties of a molecular system are encoded in its electron density. However, accurately predicting these properties requires computationally expensive ab initio methods to calculate the density, restricting simulations to small systems and s",
+   "authors": "Alejandro J. Garza, Duccio Malinverni, Nidhin Thomas et al.",
+   "category": "physics.chem-ph",
+   "date": "2026-12-10",
+   "comment": "54 pages, 22 figures. Includes Extended Data and Supplementary Information",
+   "on_hf": false
+  },
+  {
+   "title": "Agentic Video Motion Editing with Point Tracks",
+   "url": "https://arxiv.org/abs/2612.17336v1",
+   "id": "2612.17336",
+   "version": "2612.17336v1",
+   "summary": "Many video edits change what happens rather than how things look: a pass should reach another player, or a ball should knock down all ten pins. Such motion edits must change the actions and the events they cause while keeping the rest of the video intact. Yet ",
+   "authors": "Cheng-De Fan, Mian-Heng Shan, Ming-Lun Lee et al.",
+   "category": "cs.CV",
+   "date": "2026-12-10",
+   "comment": "Project page: https://agentic-video-motion-editing.github.io/",
+   "on_hf": true
+  },
+  {
+   "title": "Generative Action Synthesis: Inferring Robot Actions from Kinematic Demonstrations",
+   "url": "https://arxiv.org/abs/2612.17334v1",
+   "id": "2612.17334",
+   "version": "2612.17334v1",
+   "summary": "For dexterous hands, kinematic demonstrations from motion-capture gloves and DexUMI-style exoskeletons are easier and faster to collect than demonstrations collected via robot teleoperation, but they record only observed hand motion, not the corresponding join",
+   "authors": "Elvis Hsieh, Wen-Han Hsieh, Zu Wang et al.",
+   "category": "cs.RO",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "Mini-Frontier-Lab: Can Agents Automate AI Research and Train Language Models from Scratch?",
+   "url": "https://arxiv.org/abs/2612.17333v1",
+   "id": "2612.17333",
+   "version": "2612.17333v1",
+   "summary": "AI systems are becoming increasingly capable of building their successors, turning recursive self-improvement (RSI) from an idea into a measurable capability. However, most existing benchmarks on RSI cover only limited settings with a focus on small models and",
+   "authors": "Jiacheng Zhu, Yuxiang Wei, Fred Zhang et al.",
+   "category": "cs.AI",
+   "date": "2026-12-10",
+   "comment": "34 pages, 35 figures, 14 tables",
+   "on_hf": false
+  },
+  {
+   "title": "DexReach: GPU-Accelerated, Task-Driven Whole-Body Grasp and Contact-Aware Motion Generation with Online Safety Filtering",
+   "url": "https://arxiv.org/abs/2612.17331v1",
+   "id": "2612.17331",
+   "version": "2612.17331v1",
+   "summary": "Task-driven multifingered manipulation requires contacts sustaining prescribed task wrenches within friction cones and effort bounds at the reached posture, alongside collision-free acquisition, waypoint transport, receptacle placement, release, and withdrawal",
+   "authors": "Clinton Enwerem, John S. Baras, Calin Belta",
+   "category": "cs.RO",
+   "date": "2026-12-10",
+   "comment": "29 pages, 22 figures, 24 tables. Project page: https://clintonenwerem.com/dexreach",
+   "on_hf": false
+  },
+  {
+   "title": "Cognitive Zeitgeist: Interactive Framework to map how Tools impact Humans",
+   "url": "https://arxiv.org/abs/2612.17326v1",
+   "id": "2612.17326",
+   "version": "2612.17326v1",
+   "summary": "Humans are fragile species, we evolved to survive in societies, working together, relying closely on how we model other humans' performance and behaviors, ultimately making information our survival currency. Cognitively, there is a tax on all information we in",
+   "authors": "Nataliya Kosmyna, Eugene Hauptmann, Diane Balallo et al.",
+   "category": "cs.HC",
+   "date": "2026-12-10",
+   "comment": "29 pages, 4 figures",
+   "on_hf": false
+  },
+  {
+   "title": "PhysHow: Grounding Procedural Knowledge into Physical Experience",
+   "url": "https://arxiv.org/abs/2612.17324v1",
+   "id": "2612.17324",
+   "version": "2612.17324v1",
+   "summary": "Coding agents improve quickly because every software task can be checked by running its tests. Physical procedures, however, have no such check. Over 200,000 online guides tell a person to \"rinse the test tube,\" but not that water enters only beneath the runni",
+   "authors": "Jieneng Chen, Ruihong Shen, Chengxin Qian et al.",
+   "category": "cs.RO",
+   "date": "2026-12-10",
+   "comment": "physhow.github.io",
+   "on_hf": false
+  },
+  {
+   "title": "Multi-Objective Layout Optimization for Multi-Robot Coordination in Automated Warehouse",
+   "url": "https://arxiv.org/abs/2612.17322v1",
+   "id": "2612.17322",
+   "version": "2612.17322v1",
+   "summary": "We study the problem of multi-objective layout optimization for automated warehouses, where hundreds to thousands of robots are coordinated to transport packages from one location to another. Previous works have attempted to optimize the system throughput of w",
+   "authors": "Yulun Zhang, Ren-jian Wang, Zixiang Jiang et al.",
+   "category": "cs.RO",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "A reliable AI-powered Kaplan-Meier estimator",
+   "url": "https://arxiv.org/abs/2612.17321v1",
+   "id": "2612.17321",
+   "version": "2612.17321v1",
+   "summary": "A major failure mode for clinical trials is enrolling too few patients to draw meaningful conclusions, particularly when the outcome of interest is an event time---the duration of time until some adverse event, such as a cardiac event or cancer progression---w",
+   "authors": "Rebecca Farina, Allen Goodman, Nikita Makarov et al.",
+   "category": "stat.ML",
+   "date": "2026-12-10",
+   "comment": "55 pages, 10 figures",
+   "on_hf": false
+  },
+  {
+   "title": "On-Policy Self Distillation As Automatisation: When and Why Thinking Collapses in Reasoning Models",
+   "url": "https://arxiv.org/abs/2612.17319v1",
+   "id": "2612.17319",
+   "version": "2612.17319v1",
+   "summary": "On-policy self-distillation (OPSD) is a post-training technique in which a model teaches itself by distilling from a copy which is granted privileged context, such as the ground-truth answer to the task. It has been reported to match or outperform reinforcemen",
+   "authors": "Tommaso Green, Ava Batchkala, Henry Conklin et al.",
+   "category": "cs.LG",
+   "date": "2026-12-10",
+   "comment": "40 pages, 24 figures, 6 tables",
+   "on_hf": false
+  },
+  {
+   "title": "CanonMimic: A Canonical Interface for Zero-Shot Motion Tracking on Unseen Humanoids",
+   "url": "https://arxiv.org/abs/2612.17317v1",
+   "id": "2612.17317",
+   "version": "2612.17317v1",
+   "summary": "Whole-body motion tracking serves as a core foundation for humanoid motor skills and control. Yet as humanoid hardware diversifies rapidly, existing trackers still require per-robot training, motivating a single policy that generalizes across morphologies and ",
+   "authors": "Gaoxiang Zhao, Geng Chen, Lingjie Liu",
+   "category": "cs.RO",
+   "date": "2026-12-10",
+   "comment": "7 pages, 3 figures, 2 tables. Project page: https://canonmimic.github.io",
+   "on_hf": false
+  },
+  {
+   "title": "Scaling Backward-Differentiable Beam Dynamics Simulations with the Adjoint Method: Reversibility Is All You Need",
+   "url": "https://arxiv.org/abs/2612.17314v1",
+   "id": "2612.17314",
+   "version": "2612.17314v1",
+   "summary": "Backward-differentiable beam dynamics simulations compute gradients with respect to many beam and lattice parameters at a computational cost that does not grow with the number of parameters, which makes them attractive for inverse problems and digital twins of",
+   "authors": "Axel Huebl, Chad E. Mitchell",
+   "category": "physics.acc-ph",
+   "date": "2026-12-10",
+   "comment": "15 pages, 3 figures, 5 tables, Data and code: https://doi.org/10.5281/zenodo.25063926",
+   "on_hf": false
+  },
+  {
+   "title": "Learning Without Looking Back: Spherical Prototype Routing and Chebyshev Adaptation for Domain-Incremental Learning",
+   "url": "https://arxiv.org/abs/2612.17312v1",
+   "id": "2612.17312",
+   "version": "2612.17312v1",
+   "summary": "Domain-incremental learning (DIL) requires adapting to sequential domains without catastrophic forgetting or access to domain identities at inference. We propose ScePA, a rehearsal-free framework that integrates spherical prototype-based domain routing with pa",
+   "authors": "Soham Lahiri, Bikash Santra",
+   "category": "cs.CV",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "Smoke on the AI Waters: Benevolent Intentions, Unintended Consequences. A Perspective on AI Alignment through Representational Shifts",
+   "url": "https://arxiv.org/abs/2612.17306v1",
+   "id": "2612.17306",
+   "version": "2612.17306v1",
+   "summary": "AI alignment involves both making systems follow intended objectives and deciding whose intentions and values should guide them. Technical control and independent safety evaluation do not, by themselves, establish the legitimacy of those choices or the account",
+   "authors": "Augusto Camargo",
+   "category": "cs.AI",
+   "date": "2026-12-10",
+   "comment": "17 pages, 1 figure, 1 table. Perspective paper",
+   "on_hf": false
+  },
+  {
+   "title": "Random Splits Overstate Knowledge Tracing",
+   "url": "https://arxiv.org/abs/2612.17303v1",
+   "id": "2612.17303",
+   "version": "2612.17303v1",
+   "summary": "Knowledge tracing (KT) models predict whether a learner will answer the next question correctly. Public KT benchmarks, including the widely used pyKT protocol, assign whole learners at random to training and test sets, so a model is trained on other learners' ",
+   "authors": "Haiwei Yu",
+   "category": "cs.LG",
+   "date": "2026-12-10",
+   "comment": "17 pages, 1 figure, 8 tables. Code and split generators: https://github.com/USERZEROA/kt-global-timeline",
+   "on_hf": false
+  },
+  {
+   "title": "Do Generators Think in Pixels? Locating Reasoning in Image and Video Generators",
+   "url": "https://arxiv.org/abs/2612.17285v1",
+   "id": "2612.17285",
+   "version": "2612.17285v1",
+   "summary": "Image and video generators are increasingly tested as visual reasoners: given a problem as an image, they must generate the answer. When they succeed, it is unclear whether the reasoning happened in pixels or in words, and when they fail, whether they lacked t",
+   "authors": "Qianqi Yan, Jinru Han, Kaizhi Zheng et al.",
+   "category": "cs.CV",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "Video and World Models Should Understand the Arrow of Time, but Can Secretly Cheat with Compression Artifacts Instead",
+   "url": "https://arxiv.org/abs/2612.17284v1",
+   "id": "2612.17284",
+   "version": "2612.17284v1",
+   "summary": "Telling whether a video plays forward or backward, the Arrow of Time (AoT), is a natural test of temporal understanding in video and world models. We revisit evaluations of AoT and reveal that asymmetric video codec artifacts persist in videos and their embedd",
+   "authors": "Jessica Bader, Mateusz Pach, Serge Belongie et al.",
+   "category": "cs.CV",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "DocTwin: A Paired, Factorized Dataset for Generative Document Forgery Detection",
+   "url": "https://arxiv.org/abs/2612.17277v1",
+   "id": "2612.17277",
+   "version": "2612.17277v1",
+   "summary": "Generative AI has turned document forgery from a craft into a commodity: an amount, a date or a name can be rewritten in the page's own font while every other pixel stays untouched. We argue that measuring forensics in the generative era requires twins: a forg",
+   "authors": "Qianqi Yan, Richard Y. Chen, Chi Zhang et al.",
+   "category": "cs.CV",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "FACT: Curating Learned Dynamics for MPPI When Most Logs Are Wrong",
+   "url": "https://arxiv.org/abs/2612.17272v1",
+   "id": "2612.17272",
+   "version": "2612.17272v1",
+   "summary": "A dynamics model trained on consistently wrong logs can make MPPI confidently unsafe. When faulty logs form a majority in a regime, the logs alone cannot reliably identify which group matches the deployed robot. FACT (Failure-Anchored Curation of Training logs",
+   "authors": "Apurba Bose, Soovadeep Bakshi, Jiachen Li et al.",
+   "category": "cs.RO",
+   "date": "2026-12-10",
+   "comment": "40 pages, 4 figures, 11 tables. Submitted to Robotics and Autonomous Systems (under review). A. Bose and S. Bakshi contr",
+   "on_hf": false
+  },
+  {
+   "title": "Intervened partial replay for multi-turn agent trajectory repair",
+   "url": "https://arxiv.org/abs/2612.17271v1",
+   "id": "2612.17271",
+   "version": "2612.17271v1",
+   "summary": "The growing presence of AI agents in real-world applications is contrasted by their very limited reliability in task execution, resulting in agent failures that are intrinsically context-dependent and laborious to fix on a case-by-case basis. Failures in multi",
+   "authors": "Hanav Modasiya, R. Patrick Xian, Ahmed Alaa et al.",
+   "category": "cs.AI",
+   "date": "2026-12-10",
+   "comment": "Accepted at Long Context Foundation Models (LCFM) Workshop @ NeurIPS 2026",
+   "on_hf": false
+  },
+  {
+   "title": "Learning Acoustic Scene Decomposition",
+   "url": "https://arxiv.org/abs/2612.17263v1",
+   "id": "2612.17263",
+   "version": "2612.17263v1",
+   "summary": "We study the problem of decomposing a single audio recording into the latent factors that produced it: the dry audio of each source and the room impulse response (RIR) through which it reaches the listener. Existing methods tackle pieces of this problem in iso",
+   "authors": "Yiduo Hao, Zitong Lan, Mingmin Zhao",
+   "category": "cs.SD",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "PipeTempo: Stagewise Accumulation for Asynchronous Pipeline-Parallel Training",
+   "url": "https://arxiv.org/abs/2612.17260v1",
+   "id": "2612.17260",
+   "version": "2612.17260v1",
+   "summary": "In GPU-rich language-model pretraining, large concurrent batches can improve hardware utilization, but synchronous training combines them into large batches per optimizer update, leaving fewer optimizer updates within a fixed token budget. We show that asynchr",
+   "authors": "Artavazd Maranjyan, Philip Zmushko, Dan Alistarh et al.",
+   "category": "cs.LG",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "Anytime-Valid LLM Evaluation with Cost-Aware Adaptive Generation Depth",
+   "url": "https://arxiv.org/abs/2612.17256v1",
+   "id": "2612.17256",
+   "version": "2612.17256v1",
+   "summary": "Evaluating an LLM often involves sampling multiple responses to the same task. Because generations from the same task tend to be clustered, they should not be treated as independent experimental units. More generations reduce uncertainty within tasks, while mo",
+   "authors": "Tatiana Bielakova",
+   "category": "cs.LG",
+   "date": "2026-12-10",
+   "comment": "11 pages, 3 figures",
+   "on_hf": false
+  },
+  {
+   "title": "Axiom@mReDDIT2026: A Cost-Sensitive Learning Approach to Multilingual Regret Detection and Domain Identification",
+   "url": "https://arxiv.org/abs/2612.17253v1",
+   "id": "2612.17253",
+   "version": "2612.17253v1",
+   "summary": "This paper describes the Axiom team's system submission for Task 3 - mReDDIT at the HASOC 2026 shared task. We model the problem as two decoupled sequence classification tasks utilizing language-specific foundational encoders: XLM-RoBERTa for English and MuRIL",
+   "authors": "Md. Ajwad Hossain",
+   "category": "cs.AI",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "Which SDE Does Bridge Matching Learn from Time Series?",
+   "url": "https://arxiv.org/abs/2612.17252v1",
+   "id": "2612.17252",
+   "version": "2612.17252v1",
+   "summary": "Bridge-matching methods such as trajectory flow matching train neural stochastic differential equations (SDEs) on irregularly sampled time series without simulating the dynamics. They regress onto the drifts of Gaussian bridges between consecutive observations",
+   "authors": "Onno Pfohl, Hanna Großmann, Tim Jahn",
+   "category": "stat.ML",
+   "date": "2026-12-10",
+   "comment": "34 pages, 7 figures",
+   "on_hf": false
+  },
+  {
+   "title": "Hierarchically Gated Spiking Neural Networks for Interpretable Arrhythmia Detection",
+   "url": "https://arxiv.org/abs/2612.17247v1",
+   "id": "2612.17247",
+   "version": "2612.17247v1",
+   "summary": "While deep learning algorithms have achieved impressive performance for automatic arrhythmia detection, they typically require significant computational resources, making them infeasible for continuous on-device monitoring. In this work we introduce a neuromor",
+   "authors": "Rahul Pemmaraju, Anshul Voleti, Aaron D Milstein",
+   "category": "cs.LG",
+   "date": "2026-12-10",
+   "comment": "",
+   "on_hf": false
+  },
+  {
+   "title": "FM-Pochi-32B: Beyond Open Weights With A Fully Open IMO-Medalist LLM to Study Emergent Math Reasoning",
+   "url": "https://arxiv.org/abs/2612.17241v1",
+   "id": "2612.17241",
+   "version": "2612.17241v1",
+   "summary": "We present FM-Pochi-32B, a fully open 32B-parameter model built on Olmo-3.1-32B-Think and, to our knowledge, the first fully open language model (releasing not only weights but also training data, code, and intermediate checkpoints) to achieve the equivalent o",
+   "authors": "Yi-Chia Chen, Kha Vu Chan, Manh Nguyen et al.",
+   "category": "cs.AI",
+   "date": "2026-12-10",
+   "comment": "120 pages, 9 figures",
+   "on_hf": false
+  },
+  {
+   "title": "Finite Characterizability of $\\mathcal{E\\mkern-2mu L}$ and $\\mathcal{E\\mkern-2mu LI}$ Ontologies",
+   "url": "https://arxiv.org/abs/2612.17234v1",
+   "id": "2612.17234",
+   "version": "2612.17234v1",
+   "summary": "We study finite characterizations of ontologies formulated in the description logics $\\mathcal{E\\mkern-2mu L}$ and $\\mathcal{E\\mkern-2mu LI}$ in terms of positive and negative examples. We consider examples in the form of finite interpretations and finite poin",
+   "authors": "Maurice Funk, Simon Hosemann, Carsten Lutz",
+   "category": "cs.AI",
+   "date": "2026-12-10",
+   "comment": "Extended version of a paper accepted at the 41st AAAI Conference on Artificial Intelligence (AAAI 2027)",
+   "on_hf": false
   }
  ],
  "models": [
   {
-   "id": "thinkingmachines/Inkling-2-Mini",
-   "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
-   "likes": 6178,
-   "score": 1382.5,
+   "id": "Qwen/Qwen4-35B-A3B",
+   "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+   "likes": 9271,
+   "score": 2186,
    "task": "image-text-to-text",
-   "downloads": 96527
+   "downloads": 290818
   },
   {
-   "id": "unsloth/Inkling-2-Mini-GGUF",
-   "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF",
-   "likes": 1440,
-   "score": 1213,
+   "id": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "url": "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF",
+   "likes": 2070,
+   "score": 1074,
    "task": "image-text-to-text",
-   "downloads": 2445633
+   "downloads": 4099129
   },
   {
-   "id": "inworld/voice-isolator",
-   "url": "https://huggingface.co/inworld/voice-isolator",
-   "likes": 935,
-   "score": 539,
-   "task": "audio-to-audio",
-   "downloads": 15244
-  },
-  {
-   "id": "AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
-   "url": "https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
-   "likes": 886,
-   "score": 492.79999999999995,
+   "id": "unsloth/Qwen4-35B-A3B-GGUF",
+   "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+   "likes": 3752,
+   "score": 1042,
    "task": "image-text-to-text",
-   "downloads": 762491
+   "downloads": 28462711
   },
   {
-   "id": "SulphurAI/Sulphur-3",
-   "url": "https://huggingface.co/SulphurAI/Sulphur-3",
-   "likes": 1180,
-   "score": 469,
-   "task": "",
-   "downloads": 189735
+   "id": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+   "likes": 3448,
+   "score": 996.8,
+   "task": "image-text-to-text",
+   "downloads": 10046735
   },
   {
-   "id": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
-   "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
-   "likes": 469,
-   "score": 419,
+   "id": "ideogram-ai/Ideogram-4.6-dev",
+   "url": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev",
+   "likes": 1007,
+   "score": 755,
+   "task": "image-to-image",
+   "downloads": 6432
+  },
+  {
+   "id": "CohereLabs/cohere-transcribe-2.0",
+   "url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0",
+   "likes": 962,
+   "score": 639,
+   "task": "automatic-speech-recognition",
+   "downloads": 26424
+  },
+  {
+   "id": "Nanbeige/Nanbeige4.3-3B",
+   "url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B",
+   "likes": 1354,
+   "score": 575,
    "task": "text-generation",
-   "downloads": 59366
+   "downloads": 10420
   },
   {
-   "id": "Lightricks/LTX-2.5",
-   "url": "https://huggingface.co/Lightricks/LTX-2.5",
-   "likes": 13523,
-   "score": 319,
-   "task": "image-to-video",
-   "downloads": 3041405
-  },
-  {
-   "id": "apple/DepthPro2",
-   "url": "https://huggingface.co/apple/DepthPro2",
-   "likes": 1273,
-   "score": 214.5,
-   "task": "depth-estimation",
-   "downloads": 0
+   "id": "ACE-Music/ACE-Music-V1-Flash",
+   "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash",
+   "likes": 596,
+   "score": 506,
+   "task": "text-to-audio",
+   "downloads": 3428
   }
  ],
  "spaces": [
   {
-   "id": "JCisHERE/wan2-2-i2v-v3",
-   "url": "https://huggingface.co/spaces/JCisHERE/wan2-2-i2v-v3",
-   "likes": 803,
-   "score": 213,
+   "id": "hf-Asdqqq/wan2-2-i2v-v3",
+   "url": "https://huggingface.co/spaces/hf-Asdqqq/wan2-2-i2v-v3",
+   "likes": 435,
+   "score": 194,
    "task": "gradio",
    "downloads": null
   },
   {
-   "id": "MiniMaxAI/minimax-h3-image",
-   "url": "https://huggingface.co/spaces/MiniMaxAI/minimax-h3-image",
-   "likes": 366,
-   "score": 119,
-   "task": "gradio",
-   "downloads": null
-  },
-  {
-   "id": "Lakonik/pi-H3",
-   "url": "https://huggingface.co/spaces/Lakonik/pi-H3",
-   "likes": 187,
-   "score": 111,
-   "task": "gradio",
-   "downloads": null
-  },
-  {
-   "id": "huggingface/moe-blogpost",
-   "url": "https://huggingface.co/spaces/huggingface/moe-blogpost",
-   "likes": 861,
-   "score": 95,
+   "id": "harness-hub/harness-leaderboard",
+   "url": "https://huggingface.co/spaces/harness-hub/harness-leaderboard",
+   "likes": 804,
+   "score": 125,
    "task": "docker",
    "downloads": null
   },
   {
-   "id": "waitinghere/Krea2T-Revamped",
-   "url": "https://huggingface.co/spaces/waitinghere/Krea2T-Revamped",
-   "likes": 186,
-   "score": 82,
+   "id": "baidu/Unlimited-SVG",
+   "url": "https://huggingface.co/spaces/baidu/Unlimited-SVG",
+   "likes": 315,
+   "score": 108,
+   "task": "gradio",
+   "downloads": null
+  },
+  {
+   "id": "CohereLabs/cohere-transcribe-2.0",
+   "url": "https://huggingface.co/spaces/CohereLabs/cohere-transcribe-2.0",
+   "likes": 148,
+   "score": 101,
    "task": "gradio",
    "downloads": null
   },
   {
    "id": "hugging-apps/bfs-best-face-swap",
    "url": "https://huggingface.co/spaces/hugging-apps/bfs-best-face-swap",
-   "likes": 1103,
-   "score": 78,
+   "likes": 1333,
+   "score": 89,
    "task": "gradio",
    "downloads": null
   },
   {
-   "id": "joelniklaus/harness-leaderboard",
-   "url": "https://huggingface.co/spaces/joelniklaus/harness-leaderboard",
-   "likes": 560,
-   "score": 77,
-   "task": "docker",
+   "id": "kandinskylab/Kandinsky-ImageSR-2.0-Demo",
+   "url": "https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo",
+   "likes": 442,
+   "score": 81,
+   "task": "gradio",
    "downloads": null
   },
   {
-   "id": "rdata92/LTX-2.3-10Eros",
-   "url": "https://huggingface.co/spaces/rdata92/LTX-2.3-10Eros",
-   "likes": 280,
-   "score": 51,
+   "id": "MiniMaxAI/minimax-h3-image",
+   "url": "https://huggingface.co/spaces/MiniMaxAI/minimax-h3-image",
+   "likes": 621,
+   "score": 69,
+   "task": "gradio",
+   "downloads": null
+  },
+  {
+   "id": "ideogram-ai/ideogram-4.6",
+   "url": "https://huggingface.co/spaces/ideogram-ai/ideogram-4.6",
+   "likes": 62,
+   "score": 58,
    "task": "gradio",
    "downloads": null
   }
@@ -259,124 +801,124 @@
   {
    "id": "Vyber07/cyber-security",
    "url": "https://huggingface.co/datasets/Vyber07/cyber-security",
-   "likes": 2076,
-   "score": 590,
+   "likes": 3281,
+   "score": 265,
    "task": "",
-   "downloads": 58547
-  },
-  {
-   "id": "Angais/pixel-art-atlas-1.4m",
-   "url": "https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m",
-   "likes": 770,
-   "score": 37,
-   "task": "",
-   "downloads": 80347
+   "downloads": 161880
   },
   {
    "id": "google/physical-engineerings-last-exam",
    "url": "https://huggingface.co/datasets/google/physical-engineerings-last-exam",
-   "likes": 308,
-   "score": 31,
+   "likes": 631,
+   "score": 102,
    "task": "",
-   "downloads": 512659
+   "downloads": 1013196
+  },
+  {
+   "id": "r3nzsec/air-ds-2026-001-artex-mizan-chain",
+   "url": "https://huggingface.co/datasets/r3nzsec/air-ds-2026-001-artex-mizan-chain",
+   "likes": 372,
+   "score": 93,
+   "task": "",
+   "downloads": 8860
+  },
+  {
+   "id": "harness-hub/UltraTerminal",
+   "url": "https://huggingface.co/datasets/harness-hub/UltraTerminal",
+   "likes": 537,
+   "score": 72,
+   "task": "",
+   "downloads": 31558
+  },
+  {
+   "id": "commoncrawl/atlantic-cc-v1.0",
+   "url": "https://huggingface.co/datasets/commoncrawl/atlantic-cc-v1.0",
+   "likes": 467,
+   "score": 53,
+   "task": "",
+   "downloads": 86725
+  },
+  {
+   "id": "RPGForgeAI/librivox-character-voices",
+   "url": "https://huggingface.co/datasets/RPGForgeAI/librivox-character-voices",
+   "likes": 423,
+   "score": 48,
+   "task": "",
+   "downloads": 10651
   },
   {
    "id": "nvidia/simready-assets",
    "url": "https://huggingface.co/datasets/nvidia/simready-assets",
-   "likes": 1812,
-   "score": 24,
+   "likes": 2319,
+   "score": 42,
    "task": "",
-   "downloads": 1515140
+   "downloads": 2399518
   },
   {
-   "id": "nvidia/USDCraft-10K",
-   "url": "https://huggingface.co/datasets/nvidia/USDCraft-10K",
-   "likes": 209,
-   "score": 23.5,
+   "id": "LumineResearch/Lumine2-data",
+   "url": "https://huggingface.co/datasets/LumineResearch/Lumine2-data",
+   "likes": 511,
+   "score": 34,
    "task": "",
-   "downloads": 116712
-  },
-  {
-   "id": "yurun-chen/EgoUseBench",
-   "url": "https://huggingface.co/datasets/yurun-chen/EgoUseBench",
-   "likes": 16,
-   "score": 15,
-   "task": "",
-   "downloads": 0
-  },
-  {
-   "id": "ccore/ThreeJS-3D-Scenes-v2",
-   "url": "https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2",
-   "likes": 133,
-   "score": 14.5,
-   "task": "",
-   "downloads": 2960
-  },
-  {
-   "id": "JaimeMaLangue/JML-fon-speech-v1",
-   "url": "https://huggingface.co/datasets/JaimeMaLangue/JML-fon-speech-v1",
-   "likes": 114,
-   "score": 13,
-   "task": "",
-   "downloads": 927
+   "downloads": 52502
   }
  ],
  "repos": [
   {
-   "id": "alesha-pro/llm.asm",
-   "url": "https://github.com/alesha-pro/llm.asm",
-   "stars": 1245,
-   "about": "Qwen3-0.6B inference (12 KB), bare-metal bootable OS (22 KB), and from-scratch Mini-GPT trainer with live Braille TUI (32 KB) in 100% pure x86-64 NASM assembly.",
-   "lang": "Assembly"
+   "id": "QuarkLocksmithDetect/AI-Engineering-Lab",
+   "url": "https://github.com/QuarkLocksmithDetect/AI-Engineering-Lab",
+   "stars": 121,
+   "about": "AI Engineering Lab collects tutorials and example projects for learning about LLMs, RAG, and real-world AI agents.",
+   "lang": ""
   },
   {
-   "id": "sharukh01621/first-line-to-first-paper",
-   "url": "https://github.com/sharukh01621/first-line-to-first-paper",
-   "stars": 35,
-   "about": "From First Line to First Paper: 860-page open textbook + 182 Google Colab notebooks mastering Python, Biostatistics, ML, and PyTorch Deep Learning.",
-   "lang": "Jupyter Notebook"
+   "id": "raingracklegive/AI-Engineering-Workshop",
+   "url": "https://github.com/raingracklegive/AI-Engineering-Workshop",
+   "stars": 116,
+   "about": "AI Engineering Workshop brings together hands-on tutorials and projects covering LLMs, RAG, MCP, and AI agents.",
+   "lang": ""
   },
   {
-   "id": "viniciusscience/fishid-studio",
-   "url": "https://github.com/viniciusscience/fishid-studio",
-   "stars": 32,
-   "about": "Open-source Computer Vision & Deep Learning platform for Marine Fish Identification, Fisheries Electronic Monitoring (EM), Video Tracking (ByteTrack + SAM 2) & ",
+   "id": "Meh4058/crypto-analytics-platform",
+   "url": "https://github.com/Meh4058/crypto-analytics-platform",
+   "stars": 111,
+   "about": "Crypto Analytics Platform lets you place simulated trades and track wallet values.",
+   "lang": "HTML"
+  },
+  {
+   "id": "ricky12808/kronos-autotrader-bot",
+   "url": "https://github.com/ricky12808/kronos-autotrader-bot",
+   "stars": 110,
+   "about": "Kronos Autotrader Bot schedules daily scans, ranks signals and paper-trades top stocks.",
+   "lang": "HTML"
+  },
+  {
+   "id": "khalid5060/fin-maestro-web-app",
+   "url": "https://github.com/khalid5060/fin-maestro-web-app",
+   "stars": 110,
+   "about": "Simulate trades and backtest strategies in Fin Maestro Web App.",
+   "lang": "HTML"
+  },
+  {
+   "id": "Mr-Skeleton-Max/Ledger",
+   "url": "https://github.com/Mr-Skeleton-Max/Ledger",
+   "stars": 96,
+   "about": "Ledger: Sublinear KV-Cache Attention via Token Last Occurrences",
    "lang": "Python"
   },
   {
-   "id": "limi124/Geo-ML",
-   "url": "https://github.com/limi124/Geo-ML",
+   "id": "NotSujanSharma/gputty",
+   "url": "https://github.com/NotSujanSharma/gputty",
    "stars": 22,
-   "about": "Geo-ML｜地理人的机器学习课：多源栅格对齐、空间分块验证、树模型与 SHAP 解释（8 章 Jupyter Notebook 实战教程）",
-   "lang": "Jupyter Notebook"
-  },
-  {
-   "id": "lifeiteng/Flash-SoftDTW",
-   "url": "https://github.com/lifeiteng/Flash-SoftDTW",
-   "stars": 11,
-   "about": "⚡ Fast, memory-lean, exact soft-DTW for PyTorch — CUDA & CPU, dense & banded, forward & backward. Up to 365× faster, no length cap.",
+   "about": "A real terminal on Google Colab and Kaggle GPUs, from your own terminal. No VS Code, no browser, no tunnels.",
    "lang": "Python"
   },
   {
-   "id": "LEX310Dex/walid-slimani-ai-portfolio",
-   "url": "https://github.com/LEX310Dex/walid-slimani-ai-portfolio",
-   "stars": 8,
-   "about": "Portfolio of Walid Slimani — AI/ML engineer & AI PhD researcher (ELTE). Interactive WebGL site: GLSL particle morphing, GSAP scroll choreography, accessible mot",
-   "lang": "JavaScript"
-  },
-  {
-   "id": "smartlegionlab/from-scratch-neural-networks",
-   "url": "https://github.com/smartlegionlab/from-scratch-neural-networks",
-   "stars": 4,
-   "about": "A collection of real multilayer perceptrons (MLPs) implemented from scratch in pure JavaScript. ",
-   "lang": "JavaScript"
-  },
-  {
-   "id": "youssefismail-dev/limnex-preflight",
-   "url": "https://github.com/youssefismail-dev/limnex-preflight",
-   "stars": 4,
-   "about": "Scan ML model files for secrets, personal data and unsafe pickles before you publish them to Hugging Face, Kaggle or GitHub.",
-   "lang": "Python"
+   "id": "CerebralCoding/refract",
+   "url": "https://github.com/CerebralCoding/refract",
+   "stars": 19,
+   "about": "Experimental pure-Zig & Metal 4 LLM inference engine for Apple Silicon with PHOTON, pure 8-bit HINT8-PC, and DFlash-2 drafting.",
+   "lang": "Zig"
   }
  ],
  "x": {

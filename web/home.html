@@ -241,7 +241,7 @@ $id('idea').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.met
 $id('newProj').addEventListener('click', () => { $id('proj').value = 'new'; const t = $id('idea'); t.value = 'New project: '; t.focus(); });
 
 // today in research
-const TABS = [['papers', 'Papers'], ['models', 'Models'], ['spaces', 'Spaces'], ['datasets', 'Datasets'], ['repos', 'GitHub'], ['x', 'X']];
+const TABS = [['papers', 'Papers'], ['arxiv', 'arXiv'], ['models', 'Models'], ['spaces', 'Spaces'], ['datasets', 'Datasets'], ['repos', 'GitHub'], ['x', 'X']];
 let feed = null, live = false, tab = 'papers';
 try { tab = localStorage.getItem('arp-tab') || 'papers'; } catch (e) {}
 function tryIt(text) { const t = $id('idea'); t.value = text; $id('ideaErr').textContent = ''; t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.focus({ preventScroll: true }); }
@@ -283,6 +283,7 @@ function renderList() {
     else if (tab === 'spaces') L.appendChild(item(r.id, r.url, `♥ ${fmt(r.likes)}`, meta([r.task]), ''));
     else if (tab === 'datasets') L.appendChild(item(r.id, r.url, `♥ ${fmt(r.likes)}`, meta([r.task]), '', `Fine-tune our model on ${r.id} and keep it only if it beats the current checkpoint.`));
     else if (tab === 'repos') L.appendChild(item(r.id, r.url, `★ ${fmt(r.stars)}`, meta([r.lang, 'created this week']), r.about));
+    else if (tab === 'arxiv') L.appendChild(item(r.title, r.url, r.category, meta([r.authors, r.date, r.comment, r.on_hf ? 'also on the Papers tab' : '']), r.summary, `Reproduce the main result of "${r.title}" (${r.url}) on our setup, and say how close we get.`));
   }
 }
 async function load(force) {

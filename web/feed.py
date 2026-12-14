@@ -1,5 +1,6 @@
-"""Today's research feed for the home page: Hugging Face daily papers and trending models, Spaces and datasets,
-new GitHub repositories gaining stars, and (with an X API key) research posts on X.
+"""Today's research feed for the home page: Hugging Face daily papers, the newest arXiv papers in the AI
+categories, trending models, Spaces and datasets, new GitHub repositories gaining stars, and (with an X API key)
+research posts on X.
 
   python3 web/feed.py            # print the feed as JSON
   python3 web/feed.py --snapshot # write web/feed_snapshot.json (shipped with the published page, which cannot fetch)
@@ -30,8 +31,14 @@ def _get(url: str, headers: dict | None = None):
     return json.load(r)
 
 
-def papers(n=12):
-  rows = _get("https://huggingface.co/api/daily_papers?limit=60")
+def _get_text(url: str, headers: dict | None = None) -> str:
+  req = urllib.request.Request(url, headers={**UA, **(headers or {})})
+  with urllib.request.urlopen(req, timeout=25) as r:
+    return r.read().decode("utf-8", "replace")
+
+
+def papers(n=30):
+  rows = _get("https://huggingface.co/api/daily_papers?limit=100")
   out = []
   for r in rows:
     p = r.get("paper", {})
@@ -40,6 +47,40 @@ def papers(n=12):
                     summary=(p.get("ai_summary") or p.get("summary") or "").strip()[:240],
                     github=p.get("githubRepo") or "", date=(r.get("publishedAt") or "")[:10]))
   return sorted(out, key=lambda x: -x["upvotes"])[:n]
+
+
+ARXIV_CATS = ("cs.AI", "cs.LG", "cs.RO")  # cs.AI first: the tab is named after it, the others are where the
+# same work is cross-listed. arXiv asks for one request at a time and no more than one every three seconds, which
+# the feed's 30-minute cache keeps us well inside.
+
+
+def arxiv(n=30, cats=ARXIV_CATS):
+  """The newest arXiv papers in the AI categories, whether or not anyone has voted for them.
+
+  The Hugging Face track is a popularity contest: a few dozen papers a day, ranked by upvotes. This one is the
+  firehose in arXiv's own order, so work nobody has noticed yet is here too. arXiv's search index moves with its
+  announcement schedule, not the clock, so the newest entries are from the last announcement, not from today —
+  on a Sunday that means Thursday's submissions.
+  """
+  import xml.etree.ElementTree as ET
+  q = urllib.parse.quote(" OR ".join(f"cat:{c}" for c in cats), safe=":+")
+  xml = _get_text(f"http://export.arxiv.org/api/query?search_query={q}&start=0&max_results={n * 2}"
+                  "&sortBy=submittedDate&sortOrder=descending")
+  ns = {"a": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
+  out = []
+  for e in ET.fromstring(xml).findall("a:entry", ns):
+    txt = lambda tag, el=e: (el.findtext(tag, "", ns) or "").strip()
+    url = txt("a:id")
+    aid = url.rsplit("/", 1)[-1]
+    authors = [a.findtext("a:name", "", ns) for a in e.findall("a:author", ns)]
+    cat = e.find("arxiv:primary_category", ns)
+    cat = e.find("a:category", ns) if cat is None else cat
+    out.append(dict(title=" ".join(txt("a:title").split()), url=url.replace("http://", "https://"),
+                    id=aid.split("v")[0], version=aid, summary=" ".join(txt("a:summary").split())[:260],
+                    authors=", ".join(authors[:3]) + (" et al." if len(authors) > 3 else ""),
+                    category=(cat.get("term") if cat is not None else ""), date=txt("a:published")[:10],
+                    comment=" ".join(txt("arxiv:comment").split())[:120]))
+  return out[:n]
 
 
 def hub(kind: str, n=8):
@@ -72,7 +113,7 @@ def x_posts(n=8):
   return dict(connected=True, items=sorted(items, key=lambda x: -x["likes"])[:n])
 
 
-SOURCES = {"papers": papers, "models": lambda: hub("models"), "spaces": lambda: hub("spaces"),
+SOURCES = {"papers": papers, "arxiv": arxiv, "models": lambda: hub("models"), "spaces": lambda: hub("spaces"),
            "datasets": lambda: hub("datasets"), "repos": repos, "x": x_posts}
 
 
@@ -88,6 +129,9 @@ def feed(force=False) -> dict:
       except Exception as e:  # one source down should not empty the page
         out[k] = _cache.get("data", {}).get(k, {"connected": False, "items": []} if k == "x" else [])
         errors[k] = str(e)[:200]
+  on_hf = {p.get("id") for p in out.get("papers") or []}
+  for a in out.get("arxiv") or []:  # the same paper in both tracks, so the arXiv list can say so rather than repeat it
+    a["on_hf"] = a["id"] in on_hf
   data = dict(fetched_at=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), errors=errors, **out)
   _cache.update(at=time.time(), data=data)
   return data
